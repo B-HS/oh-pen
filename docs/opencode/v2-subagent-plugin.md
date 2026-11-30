@@ -51,7 +51,7 @@ oh-pencode plugin(`src/opencode-plugin.ts`)이 의존하는 다음 계약이 Ope
 | `@opencode/plugin` 최신 | `latest` = `2.4.3`. 설치본과 같다. | NPM, LOCAL |
 | plugin API 변경 | 2.0.15 → 2.4.3 에서 사용 중인 API 이름·호출 형태는 유지된다. 7장 표의 "동작 변화"(`execute.before` reject 처리, peer 의존성)와 신규 hook 에 주의한다. | PKG-OLD, LOCAL |
 
-현재 plugin 의 가정(foreground, `execute.after` 에서 child 결과 즉시 읽기, `background:true` 거부)은 **foreground 가 기본이던 v2.2.x 이하에만 맞는다.** v2.3.0 이상에서는 맞지 않는다(8장).
+과거 구현은 foreground와 `execute.after` 결과 즉시 읽기를 가정했으나 v2.3.0 이상에서 맞지 않았고, 현재 구현은 `model` 입력·background 전용 실행·`pen_result` 회수로 전환했다(8장).
 
 ## 4. native `subagent` tool 계약 (v2.4.3)
 
@@ -152,7 +152,7 @@ SRC-TOOL 의 호출 순서다.
 
 - `execute.after` 는 child 완료를 기다리지 않는다. child 완료 시점은 별도 신호(7장 "완료 감지")로 받아야 한다.
 - DOC-SERVER Tools: `execute.before` 로 입력을 검사·교체하고 `execute.after` 로 결과·실패를 검사한다. 사용 예는 `event.status === "completed"` 에서 `event.result` 를 바꿀 수 있음을 보인다.
-- child `prompt` hook: DOC-SERVER 는 "Commands that submit through `session.prompt` run the hook" 이라고 쓴다. subagent tool 은 core `Session.prompt` 를 호출하지만, v2.4.3 에서 그 경로가 plugin `prompt` hook 을 실제로 트리거하는지는 소스에서 확인하지 못했다(`session/session.ts` 미확인). 현재 plugin 의 child prompt hook + `switchModel` 은 v2.0.15 실측만 있다.
+- child `prompt` hook: DOC-SERVER 는 "Commands that submit through `session.prompt` run the hook" 이라고 쓴다. subagent tool 은 core `Session.prompt` 를 호출하지만, v2.4.3 에서 그 경로가 plugin `prompt` hook 을 실제로 트리거하는지는 소스에서 확인하지 못했다(`session/session.ts` 미확인). 현재 구현은 child 모델을 `model` 입력으로 전달하므로 이 hook에 의존하지 않는다.
 
 ### Promise plugin 에서의 throw 처리 (LOCAL `dist/promise/adapter.js`)
 
@@ -232,32 +232,31 @@ NPM: `latest` = 2.4.3, `beta` = 0.0.0-beta-19507, `dev` = 0.0.0-dev-1376. 설치
 
 `session.wait` 는 "특정 메시지"가 아니라 session 전체 drain 을 기다린다. 이미 다른 작업으로 바쁜 child 면 그 작업이 끝나야 반환한다.
 
-## 8. 현재 프로젝트 적용 시 불일치와 권장 변경 (코드 수정 아님)
+## 8. 현재 구현과 적용 결과
 
-현재 코드(`src/opencode-plugin.ts`, `src/opencode-plugin-native-subagent.ts`)와 v2.4.3 계약의 차이다.
+v2.4.3 계약을 확인한 뒤 `src/opencode-plugin.ts`·`src/opencode-plugin-tasks.ts`·`src/opencode-plugin-native-subagent.ts`를 다음과 같이 정리했다.
 
-| # | 현재 코드 | v2.4.3 | 결과 |
+| 항목 | 이전 | 현재 | 근거 |
 | --- | --- | --- | --- |
-| 1 | `NativeSubagentInputSchema` 가 `z.strictObject({ description, prompt, agent, sessionID?, background? })` | 입력에 `model?` 가 있고 `background` 는 없다 | 모델이 `model` 을 넘기면 strict 검증이 실패한다. `background` 필드는 항상 무의미하다 |
-| 2 | `validateNativeSubagentInput` 이 `background === true` 를 거부 | background 가 유일한 모드 | 거부 분기가 도달 불가이거나 문구가 오해를 부른다 |
-| 3 | `execute.after` 에서 `readSessionResult(session.context(child))` 로 child 결과를 즉시 읽는다 | `execute.after` 시점에 child 는 `running` | `정상적으로 끝난 assistant 결과가 없습니다.` 로 실패하고 `attemptGuard` 가 failure 로 잠긴다 |
-| 4 | 위 검증 실패 시 `execute.after` 에서 `throw` | `execute.after` reject 는 `Tool.Error` 가 아닌 defect | 모델에게 정상 tool 오류로 전달된다는 보장이 없다 |
-| 5 | child `prompt` hook 에서 `switchModel` 로 계약 모델 적용 | `model` 파라미터가 `sessions.create({ model })` 에 직접 반영된다 | 별도 `switchModel` 이 필요 없다. 다만 `model` 은 모델이 임의로 넣지 않도록 설명문이 금지하므로 plugin 이 주입해야 한다 |
-| 6 | `readNativeSubagentSessionId` 가 `sessionID` 와 `sessionId` 둘 다 허용 | 소스는 `sessionID` 만 반환 | `sessionId` 분기는 불필요하다 |
-| 7 | `pen_subagent` 의 `nextInput` 은 `{ description, prompt, agent, sessionID? }` | 위와 호환(`model` 은 선택) | 그대로 호출 가능하다 |
+| native 입력 | `background` 허용, `model` 거부 | `model`·`sessionID`만 허용하고 `background`는 받지 않음 | 4.1 |
+| 모델 적용 | child `prompt` hook의 `switchModel` | 정규화된 `model`을 `nextInput`에 넣어 native `subagent`가 child 생성 시 적용 | 4.4 |
+| 완료 회수 | `execute.after`에서 결과 즉시 읽기 | `execute.after`는 child ID만 기록하고 `pen_result`가 완료 후 검증 | 5장 |
+| `execute.after` 오류 | 검증 실패를 throw | throw하지 않고 실패 상태를 기록하며, 예외는 상위에서 흡수 | 5장 |
+| child prompt hook | 모델 전환에 의존 | 모델 전환에 사용하지 않음 | 5장 |
+| Stop·SubagentStop | `experimental.idle` | 문서화된 `session.execution.*` 이벤트 | DOC-SERVER Events |
+| Worktree child | `location`만 지정 | checkout 생성 → child 생성 → `session.move` → 위치 확인 | DOC-SERVER Sessions |
+| 모델 별칭 | 없음 | 설치 manifest의 `modelAliases`를 위임 시점에 해석 | 별칭은 OpenCode가 아니라 plugin 기능 |
 
-권장 방향(메인 결정 필요):
+남은 위험:
 
-1. **모델 주입**: `execute.before` 에서 `event.input = { ...event.input, model: item.contract.model }` 로 계약 모델을 넣는다. 2.4.3 adapter 는 콜백이 바꾼 `event.input` 을 되돌려 쓴다(5장). `NativeSubagentInputSchema` 는 `model` 허용·`background` 제거(또는 무시)로 바꾼다. 모델은 `models.available()` 의 chat model 이어야 하고 variant 도 catalog 에 있어야 한다. 대안은 `pen_subagent` 의 `nextInput` 에 `model` 을 포함하는 것이나, 부모 모델이 tool 설명의 "NEVER set this unless the user explicitly asks" 지시와 충돌해 생략할 위험이 있어 plugin 주입이 더 안전하다.
-2. **완료 검증 분리**: `execute.after` 는 `sessionID`·`status: "running"` 확인과 pending 갱신만 한다. child 결과 검증은 `ctx.session.wait({ sessionID })` → `ctx.session.context` 로 별도 단계에서 수행한다. 그 단계를 부모 모델이 호출할 수 있는 tool(예: `pen_subagent` 의 결과 수집 모드)로 노출할지는 설계 결정이다.
-3. **`execute.after` 에서 throw 하지 않는다.** 실패 상태는 `storage`(`native-task:<id>:failure`)에 기록하고 결과 수집 단계에서 오류로 반환한다.
-4. **버전 가드**: 설치본이 v2.2.x 이하이면 foreground 경로(`execute.after` 가 완료 후)가 유효하다. 2.3 이상에서는 background 전용 경로만 유효하다. 둘을 모두 지원하려면 `result.metadata.status` 가 `"completed"` 인지 `"running"` 인지로 분기할 수 있다.
-5. **peer 의존성**: `@opencode/plugin` 2.4.3 의 peer `@opentui/core >=0.8.0` 와 프로젝트의 `0.5.10` 고정이 맞지 않는다. TUI plugin(`tui.js`)을 번들할 때 확인이 필요하다.
-6. **문서 정정**: `docs/opencode/v2-agents.md` §6 "subagent tool 자체에는 model 파라미터가 없다", §2·§8 의 "foreground/background" 서술은 2.4.x 와 맞지 않는다. 이 파일은 이번 위임의 `ownedFiles` 가 아니므로 수정하지 않았다.
+- `@opencode/plugin` 2.4.3의 peer `@opentui/core >=0.8.0`와 프로젝트의 `0.5.10` 고정이 맞지 않는다. TUI는 host가 제공하는 모듈로 실행되고 타입검사는 통과하지만, TUI API를 수정할 때 0.8 계열로 올린다.
+- `session.move`가 실제 worktree에서 즉시 반영되는지, synthetic `resume`으로 Stop이 이어지는지는 실서비스에서 확인하지 못했다. 이동이 확인되지 않으면 위임 준비를 중단한다.
+- `SessionStart`·`UserPromptSubmit`은 OpenCode에 대응 이벤트가 없어 첫 `context`·prompt admission에서 문맥을 덧붙이는 근사 동작이다.
+- 공식 Tools 문서는 `model` 입력과 `<background-result>` 메시지를 아직 설명하지 않는다. 설치본 스키마와 실제 호출로 확인했다.
 
 ## 9. 문서에 없거나 확인하지 못한 항목
 
-- **설치된 CLI 직접 실측 불가**: 이 위임 세션의 shell 권한이 `opencode --version`, `opencode debug *`, `npm view`, `grep -r` 를 거부했다. 설치본이 v2.4.3 이라는 사실은 위임 계약의 진술이며, 소스는 태그 `v2.4.3` 를 사용했다. 바이너리와 태그 소스의 일치는 가정이다.
+- **설치본 실측 범위**: 설치본 v2.4.3에서 플러그인 등록·전체 verify·`pen_subagent`→native `subagent`→`pen_result` 호출은 확인했다. 소스 비교는 태그 `v2.4.3`을 사용했고 바이너리와 태그 소스의 완전 일치는 가정이다.
 - 모델이 `subagent` 호출에 보낸 `background: true` 가 v2.4.3 에서 무시되는지 거부되는지(Effect decode 의 excess property 기본값). 소스에 `onExcessProperty` 지정이 없다는 사실까지만 확인했다.
 - `Job.start(... background: true ...)` 가 child run 을 tool 반환 전에 fork 하는지 동기 실행하는지 `job.ts` 를 읽지 않았다. tool 설명과 DOC-TOOLS 의 "returns immediately" 서술에 의존한다.
 - `@opencode/plugin` 2.1.x~2.3.x 중간 버전의 타입 차이는 비교하지 않았다. 2.0.15 와 2.4.3 두 시점만 비교했다.
