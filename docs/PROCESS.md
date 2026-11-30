@@ -1,5 +1,14 @@
 # PROCESS
 
+## 작업: Impeccable 기반 웹 고도화 (2026-12-01)
+
+- [x] a. pbakaus/impeccable의 SKILL·craft floor·polish·typeset·layout·audit·adapt 지침을 1회용으로 검토 (md/skill 파일은 저장소에 복사하지 않음)
+- [x] b. eyebrow·section kicker·metric strip 제거, workflow/guardrail 카드를 editorial rule 목록으로 전환
+- [x] c. Schibsted Grotesk 셀프호스트(라이선스 포함), 타입 스케일·측정폭·tabular/browser surface 정리
+- [x] d. hover 이동 제거, 모바일 hero 버튼·nav·코드 줄바꿈·docs 카드 수정, reduced motion을 국소화
+- [x] e. detector 검사 — index 0 findings, 사이트 전체는 문서 본문 em-dash 2건만 잔여
+- [x] f. 데스크톱·모바일 스크린샷 확인, 121 tests·typecheck·9 pages·16 assets
+
 ## 작업: README·웹 v0.5 동기화 (2026-12-01)
 
 - [x] a. README의 모델 배정·hook·sidebar·실행 한도 설명을 현재 구현(manifest 별칭, 7개 hook, 예산·worktree, 검증·subagent 패널)에 맞게 수정

@@ -202,6 +202,7 @@ const main = async () => {
   await rm(dist, { recursive: true, force: true })
   await mkdir(distAssets, { recursive: true })
   await cp(srcAssets, distAssets, { recursive: true })
+  await cp(join(root, "scripts", "site", "fonts"), join(dist, "fonts"), { recursive: true })
   await buildInstallerBundle()
   const runtime = await Bun.build({ entrypoints: [join(root, "src", "runtime-cli.ts")], target: "bun", format: "esm", outdir: join(distAssets, "oh-pencode"), naming: "runtime.js" })
   if (!runtime.success) throw new Error("runtime 번들 생성 실패")

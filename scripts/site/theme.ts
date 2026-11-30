@@ -1,7 +1,27 @@
 export const siteCss = `
+@font-face {
+    font-family: "Schibsted Grotesk";
+    font-style: normal;
+    font-weight: 400 700;
+    font-stretch: 100%;
+    font-display: swap;
+    src: url("fonts/schibsted-grotesk-latin.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+    font-family: "Schibsted Grotesk";
+    font-style: normal;
+    font-weight: 400 700;
+    font-stretch: 100%;
+    font-display: swap;
+    src: url("fonts/schibsted-grotesk-latin-ext.woff2") format("woff2");
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
 :root {
     color-scheme: light;
-    --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-sans: "Schibsted Grotesk", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
     --background: oklch(0.985 0.004 270);
     --surface: oklch(1 0 0);
@@ -63,8 +83,10 @@ body {
     background: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
-    font-size: 15px;
-    line-height: 1.6;
+    font-size: 16px;
+    line-height: 1.65;
+    caret-color: var(--accent-strong);
+    accent-color: var(--accent-strong);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
 }
@@ -80,6 +102,27 @@ body.surface-b {
 *::before,
 *::after {
     box-sizing: border-box;
+}
+
+::selection {
+    background: color-mix(in oklch, var(--accent) 28%, transparent);
+    color: var(--foreground);
+}
+
+html {
+    scrollbar-color: var(--border-strong) transparent;
+}
+
+::-webkit-scrollbar {
+    width: 11px;
+    height: 11px;
+}
+
+::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background: var(--border-strong);
+    background-clip: padding-box;
 }
 
 button,
@@ -258,38 +301,15 @@ summary:focus-visible {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-}
-
-.eyebrow {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0 0 22px;
-    padding: 6px 10px;
-    border: 1px solid color-mix(in oklch, var(--accent) 22%, var(--border));
-    border-radius: 999px;
-    background: color-mix(in oklch, var(--accent-soft) 68%, transparent);
-    color: var(--accent-strong);
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-}
-
-.eyebrow::before {
-    width: 7px;
-    height: 7px;
-    border-radius: 999px;
-    background: var(--success);
-    content: "";
+    min-width: 0;
 }
 
 .hero-title {
-    max-width: 760px;
+    max-width: min(760px, 100%);
     margin: 0;
     font-size: clamp(42px, 6vw, 72px);
     font-weight: 600;
-    letter-spacing: -0.055em;
+    letter-spacing: -0.04em;
     line-height: 1.02;
     text-wrap: balance;
 }
@@ -303,7 +323,8 @@ summary:focus-visible {
 }
 
 .hero-sub {
-    max-width: 650px;
+    width: 100%;
+    max-width: 65ch;
     margin: 26px 0 0;
     color: var(--muted-foreground);
     font-size: 18px;
@@ -322,18 +343,18 @@ summary:focus-visible {
     align-items: center;
     justify-content: center;
     gap: 8px;
-    min-height: 42px;
+    min-height: 44px;
     padding-inline: 17px;
     border: 1px solid transparent;
     border-radius: 10px;
     font-size: 14px;
     font-weight: 600;
     text-decoration: none;
-    transition: transform 160ms ease, background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+    transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
 }
 
 .btn:hover {
-    transform: translateY(-1px);
+    box-shadow: var(--shadow-sm);
 }
 
 .btn svg {
@@ -364,20 +385,24 @@ summary:focus-visible {
 
 .hero-note {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 8px;
     margin: 16px 0 0;
-    color: var(--faint-foreground);
-    font-size: 12px;
+    color: var(--muted-foreground);
+    font-size: 13px;
 }
 
 .hero-note svg {
     width: 15px;
     height: 15px;
+    margin-top: 2px;
+    flex-shrink: 0;
     color: var(--success);
 }
 
 .terminal-card {
+    width: 100%;
+    min-width: 0;
     overflow: hidden;
     border: 1px solid color-mix(in oklch, var(--border) 75%, transparent);
     border-radius: var(--radius-lg);
@@ -393,7 +418,7 @@ summary:focus-visible {
     min-height: 50px;
     padding: 0 16px;
     border-bottom: 1px solid oklch(1 0 0 / 0.08);
-    color: oklch(0.67 0.02 270);
+    color: oklch(0.76 0.02 270);
     font: 12px var(--font-mono);
 }
 
@@ -409,8 +434,32 @@ summary:focus-visible {
     background: oklch(1 0 0 / 0.19);
 }
 
+.terminal-step {
+    animation: terminal-step 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.terminal-step:nth-child(2) {
+    animation-delay: 80ms;
+}
+
+.terminal-step:nth-child(3) {
+    animation-delay: 160ms;
+}
+
+.terminal-step:nth-child(4) {
+    animation-delay: 240ms;
+}
+
+@keyframes terminal-step {
+    from {
+        border-color: color-mix(in oklch, var(--success) 65%, transparent);
+        background: color-mix(in oklch, var(--success) 9%, transparent);
+    }
+}
+
 .terminal-body {
     display: flex;
+    min-width: 0;
     flex-direction: column;
     gap: 18px;
     min-height: 350px;
@@ -429,6 +478,7 @@ summary:focus-visible {
 
 .terminal-command code {
     min-width: 0;
+    overflow-wrap: anywhere;
     color: oklch(0.92 0.02 270);
     overflow-wrap: anywhere;
 }
@@ -439,6 +489,7 @@ summary:focus-visible {
 
 .copy-btn {
     display: inline-flex;
+    flex-shrink: 0;
     align-items: center;
     gap: 6px;
     padding: 4px 7px;
@@ -471,7 +522,7 @@ summary:focus-visible {
     grid-template-columns: 26px minmax(0, 1fr) auto;
     align-items: center;
     gap: 11px;
-    color: oklch(0.7 0.02 270);
+    color: oklch(0.8 0.02 270);
 }
 
 .terminal-step > span:first-child {
@@ -491,7 +542,7 @@ summary:focus-visible {
 }
 
 .terminal-step small {
-    color: oklch(0.55 0.02 270);
+    color: oklch(0.76 0.02 270);
 }
 
 .terminal-status {
@@ -511,38 +562,9 @@ summary:focus-visible {
     content: "";
 }
 
-.metric-strip {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    margin: 0 0 34px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    background: color-mix(in oklch, var(--surface) 80%, transparent);
-    box-shadow: var(--shadow-sm);
-}
-
-.metric {
-    padding: 18px 22px;
-}
-
-.metric + .metric {
-    border-left: 1px solid var(--border);
-}
-
-.metric strong {
-    display: block;
-    font-size: 19px;
-    font-weight: 600;
-    letter-spacing: -0.025em;
-}
-
-.metric span {
-    color: var(--muted-foreground);
-    font-size: 12px;
-}
-
 .section {
-    padding-block: 94px;
+    padding-top: 94px;
+    padding-bottom: 94px;
     border-top: 1px solid var(--border);
 }
 
@@ -554,20 +576,11 @@ summary:focus-visible {
     margin-bottom: 44px;
 }
 
-.section-kicker {
-    margin: 0 0 11px;
-    color: var(--accent-strong);
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-}
-
 .section-title {
     margin: 0;
     font-size: clamp(30px, 4vw, 44px);
     font-weight: 600;
-    letter-spacing: -0.045em;
+    letter-spacing: -0.035em;
     line-height: 1.12;
     text-wrap: balance;
 }
@@ -610,6 +623,19 @@ summary:focus-visible {
     content: "→";
 }
 
+.workflow-grid--plain .workflow-card {
+    min-height: 0;
+    padding: 22px 0 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+}
+
+.workflow-grid--plain .workflow-card::after {
+    display: none;
+}
+
 .workflow-index {
     display: grid;
     place-items: center;
@@ -625,10 +651,9 @@ summary:focus-visible {
 
 .workflow-card h3,
 .specialist-card h3,
-.boundary-card h3,
-.docs-category h2 {
+.boundary-card h3 {
     margin: 0;
-    font-size: 15px;
+    font-size: 18px;
     font-weight: 600;
     letter-spacing: -0.015em;
 }
@@ -638,7 +663,7 @@ summary:focus-visible {
 .boundary-card p {
     margin: 9px 0 0;
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.65;
 }
 
@@ -659,23 +684,8 @@ summary:focus-visible {
     box-shadow: var(--shadow-md);
 }
 
-.agent-icon {
-    display: grid;
-    place-items: center;
-    width: 42px;
-    height: 42px;
-    border: 1px solid color-mix(in oklch, var(--background) 18%, transparent);
-    border-radius: 12px;
-    background: color-mix(in oklch, var(--background) 9%, transparent);
-}
-
-.agent-icon svg {
-    width: 20px;
-    height: 20px;
-}
-
 .primary-agent .agent-label {
-    margin-top: 44px;
+    margin-top: 0;
     color: color-mix(in oklch, var(--background) 65%, transparent);
 }
 
@@ -710,7 +720,7 @@ summary:focus-visible {
     border: 1px solid color-mix(in oklch, var(--background) 18%, transparent);
     border-radius: 999px;
     color: color-mix(in oklch, var(--background) 78%, transparent);
-    font: 10px var(--font-mono);
+    font: 11px var(--font-mono);
 }
 
 .specialist-grid {
@@ -749,22 +759,6 @@ summary:focus-visible {
     background: var(--surface-subtle);
 }
 
-.panel-icon {
-    display: grid;
-    place-items: center;
-    width: 40px;
-    height: 40px;
-    margin-bottom: 30px;
-    border-radius: 11px;
-    background: var(--accent-soft);
-    color: var(--accent-strong);
-}
-
-.panel-icon svg {
-    width: 19px;
-    height: 19px;
-}
-
 .split-panel h3 {
     margin: 0;
     font-size: 22px;
@@ -790,7 +784,7 @@ summary:focus-visible {
     display: grid;
     grid-template-columns: 20px minmax(0, 1fr);
     gap: 10px;
-    font-size: 13px;
+    font-size: 14px;
 }
 
 .bullet-list svg {
@@ -825,11 +819,13 @@ summary:focus-visible {
 }
 
 .boundary-card--go {
-    border-top: 3px solid var(--success);
+    border-color: color-mix(in oklch, var(--success) 42%, var(--border));
+    background: color-mix(in oklch, var(--surface) 88%, var(--success) 12%);
 }
 
 .boundary-card--stop {
-    border-top: 3px solid var(--accent);
+    border-color: color-mix(in oklch, var(--accent) 38%, var(--border));
+    background: color-mix(in oklch, var(--surface) 90%, var(--accent) 10%);
 }
 
 .boundary-card ul {
@@ -858,11 +854,10 @@ summary:focus-visible {
     background: color-mix(in oklch, var(--surface) 86%, transparent);
     color: var(--foreground);
     text-decoration: none;
-    transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+    transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 
 .doc-card:hover {
-    transform: translateY(-2px);
     border-color: var(--border-strong);
     box-shadow: var(--shadow-md);
 }
@@ -885,28 +880,28 @@ summary:focus-visible {
     border-radius: 999px;
     background: var(--surface-subtle);
     color: var(--muted-foreground);
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
 }
 
 .doc-card h3 {
-    margin: 32px 0 0;
-    font-size: 16px;
+    margin: 26px 0 0;
+    font-size: 18px;
     font-weight: 600;
 }
 
 .doc-card p {
     margin: 9px 0 0;
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.65;
 }
 
 .doc-card small {
     margin-top: auto;
     padding-top: 18px;
-    color: var(--faint-foreground);
-    font: 10px var(--font-mono);
+    color: var(--muted-foreground);
+    font: 11px var(--font-mono);
 }
 
 .cta-panel {
@@ -1023,8 +1018,8 @@ summary:focus-visible {
 .docs-nav-group > p {
     margin: 0 0 7px;
     padding-inline: 10px;
-    color: var(--faint-foreground);
-    font-size: 10px;
+    color: var(--muted-foreground);
+    font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -1060,7 +1055,7 @@ summary:focus-visible {
     align-items: center;
     gap: 7px;
     margin-bottom: 22px;
-    color: var(--faint-foreground);
+    color: var(--muted-foreground);
     font-size: 12px;
 }
 
@@ -1083,16 +1078,12 @@ summary:focus-visible {
     border-bottom: 1px solid var(--border);
 }
 
-.doc-header .section-kicker {
-    margin-bottom: 12px;
-}
-
 .doc-header h1,
 .docs-intro h1 {
     margin: 0;
     font-size: clamp(34px, 5vw, 48px);
     font-weight: 600;
-    letter-spacing: -0.05em;
+    letter-spacing: -0.035em;
     line-height: 1.12;
 }
 
@@ -1103,6 +1094,14 @@ summary:focus-visible {
     color: var(--muted-foreground);
     font-size: 16px;
     line-height: 1.75;
+}
+
+.doc-header > .doc-meta {
+    margin-top: 10px;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
 }
 
 .docs-intro {
@@ -1143,6 +1142,13 @@ summary:focus-visible {
     margin-top: 44px;
 }
 
+.docs-category > header h2 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+}
+
 .docs-category > header {
     display: flex;
     align-items: baseline;
@@ -1153,7 +1159,7 @@ summary:focus-visible {
 
 .docs-category > header p {
     margin: 0;
-    color: var(--faint-foreground);
+    color: var(--muted-foreground);
     font-size: 12px;
 }
 
@@ -1176,8 +1182,8 @@ summary:focus-visible {
 
 .context-block > p {
     margin: 0 0 10px;
-    color: var(--faint-foreground);
-    font-size: 10px;
+    color: var(--muted-foreground);
+    font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -1249,9 +1255,10 @@ summary:focus-visible {
 }
 
 .prose {
+    max-width: 72ch;
     color: var(--foreground);
-    font-size: 15px;
-    line-height: 1.78;
+    font-size: 16px;
+    line-height: 1.8;
 }
 
 .prose > :first-child {
@@ -1334,8 +1341,8 @@ summary:focus-visible {
 .prose blockquote {
     margin: 22px 0;
     padding: 16px 18px;
-    border-left: 3px solid var(--accent);
-    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    border: 1px solid color-mix(in oklch, var(--accent) 28%, var(--border));
+    border-radius: var(--radius-sm);
     background: var(--accent-soft);
     color: var(--muted-foreground);
 }
@@ -1353,6 +1360,7 @@ summary:focus-visible {
 .table-scroll {
     max-width: 100%;
     margin: 22px 0;
+    padding: 6px;
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
     overflow-x: auto;
@@ -1442,8 +1450,8 @@ summary:focus-visible {
 
 .pager-btn small {
     display: block;
-    color: var(--faint-foreground);
-    font-size: 10px;
+    color: var(--muted-foreground);
+    font-size: 11px;
     font-weight: 500;
 }
 
@@ -1503,17 +1511,8 @@ summary:focus-visible {
         max-width: 650px;
     }
 
-    .metric-strip,
     .workflow-grid {
         grid-template-columns: repeat(2, 1fr);
-    }
-
-    .metric:nth-child(3) {
-        border-left: 0;
-    }
-
-    .metric:nth-child(n + 3) {
-        border-top: 1px solid var(--border);
     }
 
     .workflow-card:not(:last-child)::after {
@@ -1596,9 +1595,13 @@ summary:focus-visible {
     }
 
     .header-divider,
-    .header-product,
-    .nav-link {
+    .header-product {
         display: none;
+    }
+
+    .nav-link {
+        padding: 6px 8px;
+        font-size: 13px;
     }
 
     .site-nav {
@@ -1633,6 +1636,34 @@ summary:focus-visible {
         font-size: 16px;
     }
 
+    .hero-actions {
+        width: 100%;
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .quickstart {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .quickstart pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+
+    .quickstart .copy-btn {
+        justify-self: start;
+    }
+
+    .docs-category .doc-card {
+        min-height: 0;
+    }
+
+    .doc-card h3 {
+        margin-top: 18px;
+    }
+
     .terminal-body {
         min-height: 320px;
         padding: 18px;
@@ -1656,7 +1687,6 @@ summary:focus-visible {
         display: none;
     }
 
-    .metric-strip,
     .workflow-grid,
     .specialist-grid,
     .split-panel,
@@ -1665,11 +1695,6 @@ summary:focus-visible {
     .docs-category-grid,
     .cta-panel {
         grid-template-columns: 1fr;
-    }
-
-    .metric + .metric {
-        border-top: 1px solid var(--border);
-        border-left: 0;
     }
 
     .section {
@@ -1724,11 +1749,20 @@ summary:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-        scroll-behavior: auto !important;
-        transition-duration: 0.01ms !important;
+    html {
+        scroll-behavior: auto;
+    }
+
+    .terminal-step {
+        animation: none;
+    }
+
+    .btn,
+    .nav-link,
+    .icon-btn,
+    .theme-toggle,
+    .doc-card {
+        transition: none;
     }
 }
 `

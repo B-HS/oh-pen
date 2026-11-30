@@ -71,14 +71,13 @@ export const homePage = () =>
             "Install one pen primary agent and seven specialized OpenCode V2 subagents with verified assets, flexible model assignment, and autonomous delivery.",
         body: `<section class="hero" aria-labelledby="home-hero-title">
   <div class="hero-copy">
-    <p class="eyebrow">Built for OpenCode V2</p>
     <h1 class="hero-title" id="home-hero-title">One pen.<br /><span>A complete <br class="mobile-break" />delivery system.</span></h1>
     <p class="hero-sub">oh-pen replaces fragmented build and plan modes with one autonomous primary agent that understands, delegates, verifies, commits, and pushes — backed by seven focused specialists.</p>
     <div class="hero-actions">
       <a class="btn btn--primary" href="docs/installer.html">Installation guide${icon("arrow-right")}</a>
       <a class="btn btn--secondary" href="https://github.com/B-HS/oh-pen" rel="noreferrer">${icon("github")}View on GitHub</a>
     </div>
-    <p class="hero-note">${icon("shield")}Verified assets · Backups before writes · No force push</p>
+    <p class="hero-note">${icon("shield")}v0.5 · Verified assets · Backups before writes · No force push</p>
   </div>
   <div class="terminal-card" aria-label="oh-pen installation and delivery flow">
     <div class="terminal-top"><span>oh-pen — install</span><span class="terminal-dots"><span></span><span></span><span></span></span></div>
@@ -94,28 +93,22 @@ export const homePage = () =>
     </div>
   </div>
 </section>
-<div class="metric-strip" aria-label="Project overview">
-  <div class="metric"><strong>1</strong><span>primary agent</span></div>
-  <div class="metric"><strong>7</strong><span>specialist agents</span></div>
-  <div class="metric"><strong>Any</strong><span>connected model</span></div>
-  <div class="metric"><strong>SHA-256</strong><span>asset verification</span></div>
-</div>
 <section class="section" aria-labelledby="runtime-title">
   <div class="section-heading">
-    <div><p class="section-kicker">Available in v0.5</p><h2 class="section-title" id="runtime-title">Keep delegated work accountable.</h2></div>
+    <div><h2 class="section-title" id="runtime-title">Keep delegated work accountable.</h2></div>
     <p class="section-lead">Delegated work runs as native OpenCode child sessions in the background. Each child receives one normalized contract, an optional budget or worktree, and pen retrieves the checked result with pen_result.</p>
   </div>
-  <div class="workflow-grid">
-    <article class="workflow-card"><span class="workflow-index">01</span><h3>Define the task</h3><p>Only a task ID, an agent, and a goal are required. Ownership, context, model, criteria, and checks are normalized with warnings before work begins.</p></article>
-    <article class="workflow-card"><span class="workflow-index">02</span><h3>Bound the run</h3><p>Set time, step, output, token, and cost limits, or isolate a writer in its own worktree. Shared-checkout writes run one at a time.</p></article>
-    <article class="workflow-card"><span class="workflow-index">03</span><h3>Resume with evidence</h3><p>Collect a background child's result with pen_result and correct an invalid one in the same session. Resume a checkpoint only after the contract and project state are checked.</p></article>
-    <article class="workflow-card"><span class="workflow-index">04</span><h3>Review the result</h3><p>Check structured results, reuse valid research, and inspect observed usage without guessing missing costs.</p></article>
+  <div class="workflow-grid workflow-grid--plain">
+    <article class="workflow-card"><h3>Define the task</h3><p>Only a task ID, an agent, and a goal are required. Ownership, context, model, criteria, and checks are normalized with warnings before work begins.</p></article>
+    <article class="workflow-card"><h3>Bound the run</h3><p>Set time, step, output, token, and cost limits, or isolate a writer in its own worktree. Shared-checkout writes run one at a time.</p></article>
+    <article class="workflow-card"><h3>Resume with evidence</h3><p>Collect a background child's result with pen_result and correct an invalid one in the same session. Resume a checkpoint only after the contract and project state are checked.</p></article>
+    <article class="workflow-card"><h3>Review the result</h3><p>Check structured results, reuse valid research, and inspect observed usage without guessing missing costs.</p></article>
   </div>
   <div class="hero-actions"><a class="btn btn--secondary" href="docs/runtime.html">Create a task contract${icon("arrow-right")}</a><a class="btn btn--secondary" href="docs/architecture.html">Explore all eight agents${icon("arrow-right")}</a></div>
 </section>
 <section class="section" aria-labelledby="workflow-title">
   <div class="section-heading">
-    <div><p class="section-kicker">Workflow</p><h2 class="section-title" id="workflow-title">From request to pushed change.</h2></div>
+    <div><h2 class="section-title" id="workflow-title">From request to pushed change.</h2></div>
     <p class="section-lead">pen asks once for workflow and model choices before using tools, then owns the full delivery loop without repeated approval prompts.</p>
   </div>
   <div class="workflow-grid">
@@ -128,12 +121,11 @@ ${workflowSteps
 </section>
 <section class="section" aria-labelledby="agents-title">
   <div class="section-heading">
-    <div><p class="section-kicker">Agent system</p><h2 class="section-title" id="agents-title">Clear ownership at every layer.</h2></div>
+    <div><h2 class="section-title" id="agents-title">Clear ownership at every layer.</h2></div>
     <p class="section-lead">The primary agent keeps context, decisions, integration, and Git. Specialists receive bounded contracts with permissions aligned to their role.</p>
   </div>
   <div class="agent-stage">
     <article class="primary-agent">
-      <div class="agent-icon">${icon("pen")}</div>
       <p class="agent-label">Primary · pen</p>
       <h3>Orchestrator and owner</h3>
       <p>Understands the request, assigns work, reviews evidence, resolves overlap, verifies the integrated result, and delivers it.</p>
@@ -150,12 +142,11 @@ ${specialists
 </section>
 <section class="section" aria-labelledby="models-title">
   <div class="section-heading">
-    <div><p class="section-kicker">Configuration</p><h2 class="section-title" id="models-title">Use the model mix that fits your work.</h2></div>
+    <div><h2 class="section-title" id="models-title">Use the model mix that fits your work.</h2></div>
     <p class="section-lead">Codex and Claude profiles are starting points, not a lock-in. Every role can inherit the primary model or use any provider, model, and variant already connected to OpenCode.</p>
   </div>
   <div class="split-panel">
     <div>
-      <span class="panel-icon">${icon("list")}</span>
       <h3>Per-role model assignment</h3>
       <p>Choose Sol with Luna specialists, or Claude Opus with Sonnet specialists. Profiles are version-free aliases stored in the install manifest and resolved to the newest connected model at delegation time. Task-specific inheritance and direct models do not rewrite installed agent files.</p>
       ${checkItems([
@@ -168,7 +159,6 @@ ${specialists
       <p>Start with the <a href="docs/runtime.html">task contract example</a>. Omit <code>model</code> to use the stored role profile; a user-edited agent model line still wins.</p>
     </div>
     <div>
-      <span class="panel-icon">${icon("doc")}</span>
       <h3>Documentation that stays with the project</h3>
       <p>When official docs contain reusable setup or API usage, doc-pen extracts the contract and saves it under the existing docs taxonomy.</p>
       ${checkItems([
@@ -182,12 +172,11 @@ ${specialists
 </section>
 <section class="section" aria-labelledby="session-state-title">
   <div class="section-heading">
-    <div><p class="section-kicker">Session continuity</p><h2 class="section-title" id="session-state-title">Keep the goal visible. Bring Claude Code with you.</h2></div>
+    <div><h2 class="section-title" id="session-state-title">Keep the goal visible. Bring Claude Code with you.</h2></div>
     <p class="section-lead">Version 0.5 adds a live Goal, Todo, verification, and subagent sidebar while mapping Claude Code rules, commands, and hooks into OpenCode V2.</p>
   </div>
   <div class="split-panel">
     <div>
-      <span class="panel-icon">${icon("list")}</span>
       <h3>Live Goal and Todo sidebar</h3>
       <p>Run one command to anchor the objective. The primary agent replaces the full Todo state after each transition, and the sidebar also tracks each task's verification result, the subagent tree, and running jobs.</p>
       ${checkItems([
@@ -200,7 +189,6 @@ ${specialists
       <pre class="code-sample"><code>/goal &lt;objective&gt;</code></pre>
     </div>
     <div>
-      <span class="panel-icon">${icon("workflow")}</span>
       <h3>Claude Code rules and commands</h3>
       <p>OpenCode V2 has no automatic Claude Code fallback. The installer links the global rule and every nested Markdown command, then bridges Claude Code command hooks into OpenCode tool, prompt, and execution events.</p>
       ${checkItems([
@@ -218,19 +206,19 @@ ${specialists
 </section>
 <section class="section" aria-labelledby="guardrails-title">
   <div class="section-heading">
-    <div><p class="section-kicker">Runtime guardrails</p><h2 class="section-title" id="guardrails-title">Bound cost, isolate writes, reuse your hooks.</h2></div>
+    <div><h2 class="section-title" id="guardrails-title">Bound cost, isolate writes, reuse your hooks.</h2></div>
     <p class="section-lead">Delegation stays useful under load: budgets stop runaway children, worktrees keep writers apart, and Claude Code hooks keep their existing guardrails.</p>
   </div>
-  <div class="workflow-grid">
-    <article class="workflow-card"><span class="workflow-index">01</span><h3>Budgets</h3><p>Set maxTokens or maxCost per contract. Exceeding either interrupts the child and records FAILED instead of consuming more budget.</p></article>
-    <article class="workflow-card"><span class="workflow-index">02</span><h3>Worktree isolation</h3><p>isolation: "worktree" creates a checkout, moves the child session there, and verifies the location before the first prompt. Parallel writers no longer share a checkout.</p></article>
-    <article class="workflow-card"><span class="workflow-index">03</span><h3>Claude Code hooks</h3><p>PreToolUse can block, PostToolUse can return feedback, and Stop can continue twice with stop_hook_active. SessionStart and UserPromptSubmit add context without blocking.</p></article>
-    <article class="workflow-card"><span class="workflow-index">04</span><h3>Visibility</h3><p>The sidebar shows verification status, the subagent tree, and running jobs. /context and the prompt footer track tokens and cost, and notifications cover turns, subagents, permissions, and forms.</p></article>
+  <div class="workflow-grid workflow-grid--plain">
+    <article class="workflow-card"><h3>Budgets</h3><p>Set maxTokens or maxCost per contract. Exceeding either interrupts the child and records FAILED instead of consuming more budget.</p></article>
+    <article class="workflow-card"><h3>Worktree isolation</h3><p>isolation: "worktree" creates a checkout, moves the child session there, and verifies the location before the first prompt. Parallel writers no longer share a checkout.</p></article>
+    <article class="workflow-card"><h3>Claude Code hooks</h3><p>PreToolUse can block, PostToolUse can return feedback, and Stop can continue twice with stop_hook_active. SessionStart and UserPromptSubmit add context without blocking.</p></article>
+    <article class="workflow-card"><h3>Visibility</h3><p>The sidebar shows verification status, the subagent tree, and running jobs. /context and the prompt footer track tokens and cost, and notifications cover turns, subagents, permissions, and forms.</p></article>
   </div>
 </section>
 <section class="section" aria-labelledby="autonomy-title">
   <div class="section-heading">
-    <div><p class="section-kicker">Autonomy boundary</p><h2 class="section-title" id="autonomy-title">Fewer prompts. Explicit limits.</h2></div>
+    <div><h2 class="section-title" id="autonomy-title">Fewer prompts. Explicit limits.</h2></div>
     <p class="section-lead">Routine delivery is intentionally uninterrupted. Actions that introduce new authority, expose sensitive data, or rewrite history remain outside that automatic path.</p>
   </div>
   <div class="boundary-grid">
@@ -240,7 +228,7 @@ ${specialists
 </section>
 <section class="section" aria-labelledby="docs-title">
   <div class="section-heading">
-    <div><p class="section-kicker">Documentation</p><h2 class="section-title" id="docs-title">Understand the system before it runs.</h2></div>
+    <div><h2 class="section-title" id="docs-title">Understand the system before it runs.</h2></div>
     <p class="section-lead">The published docs are generated from the repository’s source documents, so architecture, installer behavior, measured OpenCode contracts, and project decisions stay aligned.</p>
   </div>
   <div class="doc-grid">
@@ -265,7 +253,6 @@ export const docsIndexPage = () =>
         description: "oh-pen 문서 — 에이전트 아키텍처, 설치, OpenCode V2 계약, 결정과 검증 이력.",
         body: `<section class="docs-index" aria-labelledby="docs-index-title">
   <header class="docs-intro">
-    <p class="section-kicker">oh-pen documentation</p>
     <h1 id="docs-index-title">필요한 근거까지<br />확인할 수 있는 문서.</h1>
     <p>빠른 설치부터 에이전트 권한, 모델 배정, OpenCode V2 실측 계약, 프로젝트 결정과 검증 이력까지 저장소 문서를 그대로 연결합니다.</p>
     <div class="quickstart"><pre><code>${esc(INSTALL_COMMAND)}</code></pre>${copyButton(INSTALL_COMMAND)}</div>
@@ -304,7 +291,7 @@ export const docPage = (doc: DocPage, rendered: RenderedDoc, pager: DocPager) =>
         ],
         pager,
         body: `<article class="docs-article">
-  <header class="doc-header"><p class="section-kicker">${esc(categoryLabel(doc.category))}</p><h1>${esc(doc.title)}</h1><p>${esc(doc.summary)}</p></header>
+  <header class="doc-header"><h1>${esc(doc.title)}</h1><p>${esc(doc.summary)}</p><p class="doc-meta">${esc(categoryLabel(doc.category))}</p></header>
   <div class="prose">${rendered.html}</div>
 </article>`,
     })
