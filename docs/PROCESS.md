@@ -1,5 +1,18 @@
 # PROCESS
 
+## 작업: 모델 버전 제거와 Claude Code 호환 plugin 기능 (2026-11-30)
+
+- [x] a. agent 파일의 `model:` 줄 제거 — 역할별 별칭은 manifest `modelAliases` 지침으로 저장하고 plugin이 위임마다 최신 연결 모델로 해석. root `model`만 OpenCode 제약으로 설치 시 해석
+- [x] b. Goal/Todo sidebar 버그 수정 — `pen_status`가 Code Mode 안에서 호출되면 message 목록에 tool part가 없어 sidebar가 비었음. 세션 metadata(`penStatus`)를 함께 기록하고 TUI가 metadata를 우선 읽도록 변경
+- [x] c. Claude Code hook 이식 — `PreToolUse`·`PostToolUse`·`Stop`, 같은 payload·matcher·exit 2 규칙, 10초 제한, `PEN_DISABLE_CLAUDE_HOOKS=1`
+- [x] d. 완료 알림, `/context` 사용량, Background 작업 패널 — TUI slot·keymap·attention API
+- [x] e. 테스트·타입검사·빌드·설치·verify, 실서비스 확인, 기록·커밋
+
+### 실행 계약
+
+- 사용자 지시: 모델 버전을 agent 파일에 넣지 말고 지침으로 두기, Todo/Goal 및 Claude Code 유용 기능 플러그인 구현.
+- 기준: OpenCode 2.4.3 `@opencode/plugin` 2.4.3 TUI·server 타입, `docs/opencode/v2-subagent-plugin.md`, llm-rules 결정 3.
+
 ## 작업: OpenCode 2.4 정합·pen_subagent 계약 오류 제거·모델 별칭화 (2026-11-30)
 
 - [x] a. 현재 구현과 OpenCode v2.4.3 설치본 계약 확인 — native `subagent`는 항상 background로 즉시 `{sessionID, status: "running"}`을 반환하고 `model` 인자를 직접 받음. plugin의 `execute.after` 즉시 결과 판독이 "정상적으로 끝난 assistant 결과가 없습니다." 오류의 원인

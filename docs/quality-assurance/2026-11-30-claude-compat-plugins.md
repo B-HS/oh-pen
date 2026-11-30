@@ -1,0 +1,20 @@
+# Claude Code 호환 plugin 기능 검증 (2026-11-30)
+
+## 자동 검사
+
+- [x] `bun run typecheck`
+- [x] `bun test` — hooks 설정·payload·bridge 실행(`src/hooks-config.test.ts`, `src/hooks-bridge.test.ts`), 사용량 집계(`src/session-usage.test.ts`), 계약·별칭·수명 주기 포함 103개
+- [x] `bun run build:site` — server plugin과 TUI plugin 번들 생성
+- [x] `oh-pencode verify` — 141 checks 통과
+
+## 실서비스 확인
+
+- [x] agent 파일에 `model:` 줄이 없는 상태에서 `pen_subagent`에 모델을 생략하면 manifest 별칭(`anthropic/sonnet#xhigh`)이 `claude-sonnet-5-5#xhigh`로 해석됨
+- [x] Claude hook bridge 단위 실행 — `PreToolUse` exit 2 차단, `PostToolUse` 피드백, 설정 없음/비활성 시 무동작
+- [ ] 실제 TUI에서 `/context`, sidebar Background, 알림의 화면 동작 — 이 세션은 TUI를 재시작하지 않아 미확인. 다음 새 세션에서 `/context`와 subagent 완료 알림을 확인한다.
+- [ ] Claude hook이 실제 OpenCode 도구 호출에서 실행되는지 — 설정 파일을 수정하지 않으려고 실제 hook 마커 파일 검증은 생략했다. 위험: 사용자가 `cc-status`처럼 모든 도구 호출에 붙는 hook을 두면 호출마다 프로세스가 추가된다. 필요하면 `PEN_DISABLE_CLAUDE_HOOKS=1`.
+
+## 테스트 부채
+
+- Stop hook이 `session.synthetic(resume: true)`로 턴을 이어 붙이는 흐름은 실제 서비스에서 미확인.
+- TUI slot(`prompt.footer.status`, `session.panel`)은 타입검사와 번들 생성까지만 확인.

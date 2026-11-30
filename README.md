@@ -34,6 +34,9 @@ oh-pencode installs `pen` as the single primary OpenCode V2 agent and hides the 
 - **Reusable evidence:** research tied to source versions, file hashes, and expiry, with observed usage and completion metrics.
 - **Goal and Todo sidebar:** `/goal` records one durable session objective while `pen_status` keeps the right sidebar current after every transition.
 - **Claude Code compatibility:** the installer links global Claude rules and commands into the V2-native OpenCode paths instead of relying on a fallback that V2 does not implement.
+- **Claude Code hooks:** `PreToolUse`, `PostToolUse`, and `Stop` hooks from `~/.claude/settings.json` run through the same JSON payload, so existing secret scanners, lint feedback, and stop guards keep working. Exit code 2 blocks a tool call or continues the turn; `PEN_DISABLE_CLAUDE_HOOKS=1` turns the bridge off.
+- **Context and background panel:** `/context` and the prompt footer show context-window use, tokens, and cost, and the sidebar lists running shell and subagent jobs.
+- **Completion notifications:** finished turns, subagents, permission requests, and forms raise a desktop notification and sound when the terminal is unfocused.
 
 The plugin keeps delegated work as a real OpenCode child session, so it has the current `pen` session as `parentID` and appears in the built-in subagent inspector. The bundled CLI runtime remains available for explicit recovery and compatibility workflows. See the [runtime guide](https://b-hs.github.io/oh-pen/docs/runtime.html) for the contract and operational limits.
 

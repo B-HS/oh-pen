@@ -8,6 +8,17 @@ OpenCode 2.4의 native `subagent`는 항상 background로 실행되어 즉시 `s
 
 실행 전에 사용자는 기존처럼 workflow와 모델 방식을 선택합니다. 설치된 Codex·Claude 기본 배정을 유지하는 경우에도 `pen_subagent`를 거치며 `model`만 생략합니다. 전문 에이전트는 `pen_subagent`·`pen_result`와 중첩 `subagent`를 사용할 수 없으며 메인 `pen`만 위임 계약을 준비하고 회수합니다.
 
+## Claude Code 호환 plugin 기능
+
+| 기능 | 동작 |
+| --- | --- |
+| Hooks | `~/.claude/settings.json`·`settings.local.json`의 `PreToolUse`·`PostToolUse`·`Stop` command hook을 같은 payload(`session_id`, `cwd`, `tool_name`, `tool_input`, `tool_response`)로 실행합니다. exit 2는 도구 호출 차단(Pre) 또는 모델 피드백/턴 계속(Post·Stop)이며, 그 밖의 exit code는 경고로만 남깁니다. 기본 시간 제한은 10초, 최대 32개 규칙, 설정은 5초 캐시입니다. `PEN_DISABLE_CLAUDE_HOOKS=1`로 끕니다. |
+| 작업 완료 알림 | `session.execution.succeeded`·`failed`, `permission.asked`, `form.created`를 데스크톱 알림·소리로 전달합니다. 터미널이 focus 상태면 `when: blurred` 규칙으로 생략합니다. |
+| `/context` 사용량 | prompt footer에 `ctx 사용/한도 비율 · out · cost`를 표시하고, `/context`는 input·cache read/write·output·reasoning·비용·메시지 수를 panel로 보여 줍니다. |
+| Background 패널 | 실행 중인 shell·subagent·codemod job을 sidebar와 `/context` panel에 표시합니다. |
+
+hook은 사용자가 Claude Code에 이미 설정한 명령을 실행합니다. 프로젝트 밖 경로·시크릿을 hook에 넘길 수 있으므로 신뢰하는 설정만 두고, 필요하면 환경변수로 끕니다.
+
 ## 설치 파일
 
 | 경로 | 역할 |
