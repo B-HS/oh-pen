@@ -2,7 +2,9 @@ import { Plugin, usePlugin } from '@opencode/plugin/tui'
 import { For, Show } from 'solid-js'
 import type { JSX } from 'solid-js'
 import { readLatestPenStatus, readSessionPenStatus } from './opencode-plugin-status.ts'
+import { buildSessionTree, formatElapsed } from './session-tree.ts'
 import { formatCost, formatTokens, formatUsage, summarizeUsage } from './session-usage.ts'
+import { readTaskOutcomes } from './task-outcomes.ts'
 
 const STATUS_LABEL = {
     pending: 'PENDING',
@@ -22,8 +24,8 @@ const useUsage = (sessionID: () => string | undefined) => {
         const limit = current
             ? context.data.location.model
                   .list()
-                  ?.find((model) => model.providerID === current.providerID && (model.modelID === current.modelID || model.id === current.modelID))?.limit
-                  .context
+                  ?.find((model) => model.providerID === current.providerID && (model.modelID === current.modelID || model.id === current.modelID))
+                  ?.limit.context
             : undefined
         return summarizeUsage(context.data.session.message.list(id), limit)
     }
@@ -73,6 +75,58 @@ const BackgroundPanel = (props: { sessionID: string }) => {
                     {(job) => (
                         <text fg={context.theme.text.base}>
                             {job.kind === 'subagent' ? 'RUNNING' : 'ACTIVE'} {jobLabel(job)}
+                        </text>
+                    )}
+                </For>
+            </box>
+        </Show>
+    )
+}
+
+const SubagentTree = (props: { sessionID: string }) => {
+    const context = usePlugin()
+    const nodes = () => buildSessionTree(context.data.session.list(), props.sessionID)
+    const modelLabel = (model: string | undefined) => {
+        if (!model) return ''
+        const [provider, rest] = model.split('/')
+        return rest === undefined ? provider : rest
+    }
+    return (
+        <Show when={nodes().length > 0}>
+            <box flexDirection='column' marginTop={1}>
+                <text fg={context.theme.text.muted}>SUBAGENTS</text>
+                <For each={nodes()}>
+                    {(node) => (
+                        <text fg={context.data.session.status(node.id) === 'running' ? context.theme.accent.base : context.theme.text.muted}>
+                            {'  '.repeat(node.depth + 1)}
+                            {node.agent ?? 'agent'} · {modelLabel(node.model)} · {context.data.session.status(node.id)}
+                            {node.createdAt ? ` · ${formatElapsed(node.createdAt)}` : ''}
+                        </text>
+                    )}
+                </For>
+            </box>
+        </Show>
+    )
+}
+
+const VerificationPanel = (props: { sessionID: string }) => {
+    const context = usePlugin()
+    const outcomes = () => readTaskOutcomes(context.data.session.message.list(props.sessionID))
+    return (
+        <Show when={outcomes().length > 0}>
+            <box flexDirection='column' marginTop={1}>
+                <text fg={context.theme.text.muted}>VERIFICATION</text>
+                <For each={outcomes()}>
+                    {(outcome) => (
+                        <text
+                            fg={
+                                outcome.status === 'RUNNING'
+                                    ? context.theme.accent.base
+                                    : outcome.status === 'DONE'
+                                      ? context.theme.text.muted
+                                      : context.theme.text.base
+                            }>
+                            {outcome.status} {outcome.taskId}
                         </text>
                     )}
                 </For>
@@ -191,6 +245,8 @@ export default Plugin.define({
                 render: ({ sessionID }) => (
                     <box flexDirection='column'>
                         <PenStatusPanel sessionID={sessionID} />
+                        <VerificationPanel sessionID={sessionID} />
+                        <SubagentTree sessionID={sessionID} />
                         <BackgroundPanel sessionID={sessionID} />
                     </box>
                 ),
