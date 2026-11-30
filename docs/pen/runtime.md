@@ -12,7 +12,7 @@ OpenCode 2.4의 native `subagent`는 항상 background로 실행되어 즉시 `s
 
 | 기능 | 동작 |
 | --- | --- |
-| Hooks | `~/.claude/settings.json`·`settings.local.json`의 `PreToolUse`·`PostToolUse`·`Stop` command hook을 같은 payload(`session_id`, `cwd`, `tool_name`, `tool_input`, `tool_response`)로 실행합니다. exit 2는 도구 호출 차단(Pre) 또는 모델 피드백/턴 계속(Post·Stop)이며, 그 밖의 exit code는 경고로만 남깁니다. 기본 시간 제한은 10초, 최대 32개 규칙, 설정은 5초 캐시입니다. `PEN_DISABLE_CLAUDE_HOOKS=1`로 끕니다. |
+| Hooks | `~/.claude/settings.json`·`settings.local.json`의 `PreToolUse`·`PostToolUse`·`Stop` command hook을 같은 payload(`session_id`, `cwd`, `tool_name`, `tool_input`, `tool_response`)로 실행합니다. exit 2는 도구 호출 차단(Pre), 모델 피드백(Post), 턴 계속(Stop)입니다. 그 밖의 exit code와 실행 오류는 모델에 전달하지 않고 무시합니다. Stop은 `stop_hook_active`를 전달하고 연속 계속을 2회로 제한합니다. 기본 시간 제한은 10초, 최대 32개 규칙, 설정은 5초 캐시이며 규칙이 없는 도구는 조회를 건너뜁니다. `PEN_DISABLE_CLAUDE_HOOKS=1`로 끕니다. |
 | 작업 완료 알림 | `session.execution.succeeded`·`failed`, `permission.asked`, `form.created`를 데스크톱 알림·소리로 전달합니다. 터미널이 focus 상태면 `when: blurred` 규칙으로 생략합니다. |
 | `/context` 사용량 | prompt footer에 `ctx 사용/한도 비율 · out · cost`를 표시하고, `/context`는 input·cache read/write·output·reasoning·비용·메시지 수를 panel로 보여 줍니다. |
 | Background 패널 | 실행 중인 shell·subagent·codemod job을 sidebar와 `/context` panel에 표시합니다. |

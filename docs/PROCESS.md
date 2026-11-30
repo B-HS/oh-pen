@@ -1,5 +1,15 @@
 # PROCESS
 
+## 작업: 리뷰 지적 8건 수정 (2026-12-01)
+
+- [x] a. Stop hook 무한 반복 차단 — `stop_hook_active` 페이로드, 세션당 연속 계속 2회 제한, 훅 미차단 시 카운터 초기화
+- [x] b. hook·idle 예외 격리 — hook 실행 실패와 subagent 기록 실패를 catch해 adapter defect로 번지지 않게 함
+- [x] c. `pen_result` 시간 초과 시 child `session.interrupt` 호출
+- [x] d. 규칙이 없는 도구·이벤트는 `session.get` 조회를 걸러 hook 오버헤드 제거
+- [x] e. PostToolUse는 exit 2만 모델 피드백으로 전달
+- [x] f. 사용량 footer는 메시지가 있을 때만 표시, 모델 한도는 `id`·`modelID` 모두 비교, 100% 상한 제거
+- [x] g. 회귀 테스트 추가 후 105 tests·typecheck·build·전역 설치 verify 통과
+
 ## 작업: 모델 버전 제거와 Claude Code 호환 plugin 기능 (2026-11-30)
 
 - [x] a. agent 파일의 `model:` 줄 제거 — 역할별 별칭은 manifest `modelAliases` 지침으로 저장하고 plugin이 위임마다 최신 연결 모델로 해석. root `model`만 OpenCode 제약으로 설치 시 해석
