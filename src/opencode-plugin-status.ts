@@ -21,6 +21,14 @@ export const PenStatusInputSchema = z
 
 export type PenStatusInput = z.infer<typeof PenStatusInputSchema>
 
+export const PEN_STATUS_METADATA_KEY = 'penStatus'
+
+export const readSessionPenStatus = (metadata: unknown) => {
+    if (typeof metadata !== 'object' || metadata === null || !(PEN_STATUS_METADATA_KEY in metadata)) return undefined
+    const status = PenStatusInputSchema.safeParse(metadata[PEN_STATUS_METADATA_KEY])
+    return status.success ? status.data : undefined
+}
+
 const PenStatusToolPartSchema = z.object({
     type: z.literal('tool'),
     name: z.literal('pen_status'),

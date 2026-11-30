@@ -1,8 +1,10 @@
 import { Plugin } from '@opencode/plugin'
+import { z } from 'zod'
+import { createClaudeHookBridge } from './hooks-bridge.ts'
 import { readManifest } from './fs.ts'
 import { manifestFile } from './paths.ts'
 import { SessionIdSchema } from './runtime-contract.ts'
-import { PenStatusInputSchema } from './opencode-plugin-status.ts'
+import { PEN_STATUS_METADATA_KEY, PenStatusInputSchema } from './opencode-plugin-status.ts'
 import { PluginResultInputSchema, PluginTaskInputSchema, createTaskController } from './opencode-plugin-tasks.ts'
 
 const statusStorageKey = (sessionId: string) => `pen-status:${sessionId}`
@@ -27,6 +29,14 @@ export default Plugin.define({
             readModelAliases: async () => (await readManifest(manifestFile()))?.modelAliases ?? {},
             storage: context.storage,
         })
+        const hooks = createClaudeHookBridge()
+        const sessionDirectory = async (sessionID: string) => {
+            const session = await context.session.get({ sessionID })
+            return z
+                .object({ location: z.object({ directory: z.string() }).passthrough().optional() })
+                .passthrough()
+                .parse(session).location?.directory
+        }
         const toolRegistration = await context.tool.transform((editor) => {
             editor.add({
                 name: 'pen_subagent',
@@ -71,6 +81,8 @@ export default Plugin.define({
                     const status = PenStatusInputSchema.parse(input)
                     const sessionId = SessionIdSchema.parse(execution.sessionID)
                     await context.storage.set(statusStorageKey(sessionId), status)
+                    const session = await context.session.get({ sessionID: sessionId })
+                    await context.session.update({ sessionID: sessionId, metadata: { ...session.metadata, [PEN_STATUS_METADATA_KEY]: status } })
                     await execution.progress({ status: 'Goal과 Todo 상태 갱신 완료' })
                     return {
                         content: JSON.stringify(status),
@@ -96,22 +108,70 @@ export default Plugin.define({
             })
         })
         const beforeRegistration = await context.tool.hook('execute.before', async (event) => {
-            if (event.tool !== 'subagent') return
-            tasks.beforeNativeCall(event.sessionID, event.input)
+            if (event.tool === 'subagent') tasks.beforeNativeCall(event.sessionID, event.input)
+            const outcome = await hooks.preTool({
+                sessionID: event.sessionID,
+                directory: await sessionDirectory(event.sessionID),
+                tool: event.tool,
+                input: event.input,
+            })
+            if (outcome.blocked) throw new Error(`[hook:${event.tool}] ${outcome.message.slice(0, 2_000)}`)
         })
         const afterRegistration = await context.tool.hook('execute.after', async (event) => {
-            if (event.tool !== 'subagent') return
-            await tasks.afterNativeCall(
-                event.sessionID,
-                event.input,
-                event.status === 'completed'
-                    ? { status: 'completed', metadata: event.result.metadata }
-                    : { status: 'error', message: describeError(event.error) },
-            )
+            if (event.tool === 'subagent')
+                await tasks.afterNativeCall(
+                    event.sessionID,
+                    event.input,
+                    event.status === 'completed'
+                        ? { status: 'completed', metadata: event.result.metadata }
+                        : { status: 'error', message: describeError(event.error) },
+                )
+            const outcome = await hooks.postTool({
+                sessionID: event.sessionID,
+                directory: await sessionDirectory(event.sessionID),
+                tool: event.tool,
+                input: event.input,
+                output: event.status === 'completed' ? event.result : undefined,
+                error: event.status === 'error' ? event.error : undefined,
+            })
+            if (event.status === 'completed' && outcome.feedback)
+                event.result = { ...event.result, content: hooks.appendFeedback(event.result.content, outcome.feedback.slice(0, 2_000)) }
+        })
+        const stopSignatures = new Map<string, string>()
+        const idleRegistration = await context.session.hook('experimental.idle', async (event) => {
+            if (event.background.length > 0) return
+            const session = z
+                .object({
+                    agent: z.string().optional(),
+                    parentID: z.string().optional(),
+                    location: z.object({ directory: z.string() }).passthrough().optional(),
+                })
+                .passthrough()
+                .parse(await context.session.get({ sessionID: event.sessionID }))
+            if (session.parentID !== undefined || (session.agent !== undefined && session.agent !== 'pen')) return
+            const messages = z
+                .array(z.object({ id: z.string(), type: z.string(), finish: z.string().optional() }).passthrough())
+                .parse(await context.session.context({ sessionID: event.sessionID }))
+            const signature = messages.filter((message) => message.type === 'assistant').at(-1)?.id
+            if (!signature || stopSignatures.get(event.sessionID) === signature) return
+            stopSignatures.set(event.sessionID, signature)
+            const outcome = await hooks.stop({ sessionID: event.sessionID, directory: session.location?.directory })
+            if (!outcome.blocked) return
+            await context.session.synthetic({
+                sessionID: event.sessionID,
+                text: `[Stop hook] ${outcome.message.slice(0, 2_000)}`,
+                resume: true,
+            })
         })
         return async () => {
             tasks.dispose()
-            await Promise.all([afterRegistration.dispose(), beforeRegistration.dispose(), contextRegistration.dispose(), toolRegistration.dispose()])
+            await Promise.all([
+                idleRegistration.dispose(),
+                afterRegistration.dispose(),
+                beforeRegistration.dispose(),
+                contextRegistration.dispose(),
+                toolRegistration.dispose(),
+            ])
         }
     },
 })

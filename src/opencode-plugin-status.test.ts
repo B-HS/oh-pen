@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { PenStatusInputSchema, readLatestPenStatus } from './opencode-plugin-status.ts'
+import { PenStatusInputSchema, readLatestPenStatus, readSessionPenStatus } from './opencode-plugin-status.ts'
 
 const statusPart = (input: unknown) => ({
     type: 'assistant',
@@ -7,6 +7,13 @@ const statusPart = (input: unknown) => ({
 })
 
 describe('pen goal과 Todo 상태', () => {
+    test('Code Mode 안에서 호출해도 세션 metadata의 상태를 읽는다', () => {
+        const status = PenStatusInputSchema.parse({ goal: '목표', todos: [{ content: '조사', status: 'in_progress' }] })
+        expect(readSessionPenStatus({ other: 1, penStatus: status })).toEqual(status)
+        expect(readSessionPenStatus({ penStatus: { goal: '' } })).toBeUndefined()
+        expect(readSessionPenStatus(undefined)).toBeUndefined()
+    })
+
     test('최신 pen_status 호출을 사이드바 상태로 선택한다', () => {
         const first = PenStatusInputSchema.parse({ goal: '첫 목표', todos: [{ content: '조사', status: 'in_progress' }] })
         const latest = PenStatusInputSchema.parse({ goal: '첫 목표', todos: [{ content: '조사', status: 'completed' }] })
