@@ -6,6 +6,7 @@ describe('rate limit 재시도 정책', () => {
         expect(isRateLimitError({ type: 'rate-limit' })).toBe(true)
         expect(isRateLimitError({ message: '429 Too Many Requests' })).toBe(true)
         expect(isRateLimitError({ message: 'provider overloaded' })).toBe(true)
+        expect(isRateLimitError({ type: 'provider.error', message: 'unavailable', status: 429 })).toBe(true)
         expect(isRateLimitError({ message: 'invalid api key' })).toBe(false)
     })
 

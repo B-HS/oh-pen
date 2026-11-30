@@ -1,5 +1,14 @@
 # PROCESS
 
+## 작업: OpenCode 공식 문서 정합 수정 (2026-12-01)
+
+- [x] a. worktree child를 `session.move`로 옮기고 `session.get`으로 확인, 실패 시 준비 중단·checkout 정리
+- [x] b. Stop·SubagentStop을 문서화된 `session.execution.*` 이벤트로 전환하고 `experimental.idle` 제거
+- [x] c. UserPromptSubmit을 비차단 문맥 주입으로 바꾸고 prompt 중복 제거 로직 삭제
+- [x] d. `error.status === 429` 재시도 추가
+- [x] e. TUI panel 이름 `oh-pencode.context`, keymap `mode: global`, `job.list` 런타임 가드
+- [x] f. 120 tests·typecheck·build·전역 설치 verify
+
 ## 작업: 예산·worktree 격리·hook 확장·시각화 (2026-12-01)
 
 - [x] a. 위임 예산(`maxTokens`, `maxCost`)과 초과 시 child 중단

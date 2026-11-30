@@ -12,7 +12,7 @@ OpenCode 2.4의 native `subagent`는 항상 background로 실행되어 즉시 `s
 
 | 기능 | 동작 |
 | --- | --- |
-| Hooks | `~/.claude/settings.json`·`settings.local.json`의 `SessionStart`·`UserPromptSubmit`·`PreToolUse`·`PostToolUse`·`Notification`·`Stop`·`SubagentStop` command hook을 같은 payload로 실행합니다. exit 2는 차단·피드백·턴 계속이고, JSON 출력의 `permissionDecision`, `additionalContext`, `decision: block`도 해석합니다. Stop은 `stop_hook_active`와 연속 2회 제한을 씁니다. 실행 오류와 exit 2 이외의 실패는 모델에 보내지 않습니다. 기본 10초, 최대 32개 규칙, 5초 캐시이고 규칙이 없는 이벤트는 조회를 건너뜁니다. `PEN_DISABLE_CLAUDE_HOOKS=1`로 끕니다. |
+| Hooks | `~/.claude/settings.json`·`settings.local.json`의 7개 command hook을 같은 payload로 실행합니다. `PreToolUse` exit 2는 도구 호출 차단, `PostToolUse` exit 2는 모델 피드백, `Stop`·`SubagentStop`은 문서화된 `session.execution.*` 이벤트에서 실행하고 `stop_hook_active`와 연속 2회 제한을 씁니다. `SessionStart`·`UserPromptSubmit`은 OpenCode에 대응 이벤트가 없어 첫 `context`·prompt admission에서 문맥을 덧붙이는 근사 동작이며, 차단하지 않습니다. JSON 출력의 `permissionDecision`, `additionalContext`, `decision: block`도 해석합니다. 실행 오류와 exit 2 이외의 실패는 모델에 보내지 않습니다. 기본 10초, 최대 32개 규칙, 5초 캐시입니다. `PEN_DISABLE_CLAUDE_HOOKS=1`로 끕니다. |
 | 작업 완료 알림 | `session.execution.succeeded`·`failed`, `permission.asked`, `form.created`를 데스크톱 알림·소리로 전달합니다. 터미널이 focus 상태면 `when: blurred` 규칙으로 생략합니다. |
 | `/context` 사용량 | prompt footer에 `ctx 사용/한도 비율 · out · cost`를 표시하고, `/context`는 input·cache read/write·output·reasoning·비용·메시지 수를 panel로 보여 줍니다. |
 | Background 패널 | 실행 중인 shell·subagent·codemod job을 sidebar와 `/context` panel에 표시합니다. |
@@ -122,13 +122,13 @@ native `subagent`는 결과를 반환하지 않고 `{ sessionID, status: "runnin
 | 모델 단계 | 역할 정의의 48단계 상한, 도달 시 완전한 결과가 없으면 미완료 |
 | 출력 | 기본 최대 1 MiB, 계약에서 더 작게 제한 가능 |
 | 예산 (`maxTokens`, `maxCost`) | 계약에서 지정하면 초과 시 child를 중단하고 `pen_result`가 `FAILED`를 반환 |
-| 격리 (`isolation`) | `worktree`는 writer 역할을 새 checkout과 그 위치의 child session에서 실행. 실패한 worktree는 검토할 수 있게 남김 |
+| 격리 (`isolation`) | `worktree`는 새 checkout을 만들고 child session을 그 위치로 옮긴 뒤 `session.get`으로 확인합니다. 이동이 확인되지 않으면 준비를 중단합니다. child 생성이 실패하면 checkout을 제거하고, native 호출 전에 중단되면 검토할 수 있게 남깁니다 |
 
 프로젝트 스냅샷은 Git이 관리하는 파일과 ignore되지 않은 새 파일의 내용 해시를 사용합니다. 비밀 경로는 읽지 않으며 심볼릭 링크는 대상 내용을 읽지 않고 링크 자체만 지문에 포함합니다. 기본 한도는 10,000개 파일, 파일별 10 MiB입니다. 초과 시 검사를 생략하지 않고 실행을 중단합니다.
 
 `isolation: "worktree"`는 `context.worktree.create`로 checkout을 만들고 같은 위치에 child session을 만든 뒤 native `subagent`에 그 `sessionID`를 넘깁니다. 생성된 경로와 session은 `warnings`에 포함되며, 병렬 writer 충돌을 줄입니다.
 
-rate limit(`rate-limit`, `quota`, `429`, `overloaded`) 오류는 `retry` hook에서 최대 5회, 1초부터 최대 30초까지 지수 backoff로 재시도합니다.
+rate limit(`rate-limit`, `quota`, `overloaded`, `status === 429`) 오류는 `retry` hook에서 최대 5회, 1초부터 최대 30초까지 지수 backoff로 재시도합니다.
 
 공유 디렉터리의 메인도 실행 도중 파일을 수정하지 않아야 합니다. 별도 checkout을 쓰는 경우 각 checkout의 상태는 독립적입니다. Git에 ignore된 생성물은 검사 대상에서 제외되므로 snapshot을 운영체제 sandbox로 해석하면 안 됩니다.
 

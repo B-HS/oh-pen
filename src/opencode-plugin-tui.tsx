@@ -47,7 +47,7 @@ const PenStatusPanel = (props: { sessionID: string }) => {
                 </text>
                 <For each={status()?.todos ?? []}>
                     {(todo) => (
-                        <text fg={todo.status === 'in_progress' ? context.theme.accent.base : context.theme.text.muted}>
+                        <text fg={todo.status === 'in_progress' ? (context.theme.accent?.base ?? context.theme.text.base) : context.theme.text.muted}>
                             {STATUS_LABEL[todo.status]} {todo.content}
                         </text>
                     )}
@@ -65,7 +65,13 @@ const jobLabel = (job: { kind: string; title?: string; description?: string; com
 
 const BackgroundPanel = (props: { sessionID: string }) => {
     const context = usePlugin()
-    const jobs = () => context.data.job.list(props.sessionID).filter((job) => job.status === 'running')
+    const jobs = () => {
+        try {
+            return context.data.job.list(props.sessionID).filter((job) => job.status === 'running')
+        } catch {
+            return []
+        }
+    }
 
     return (
         <Show when={jobs().length > 0}>
@@ -97,7 +103,12 @@ const SubagentTree = (props: { sessionID: string }) => {
                 <text fg={context.theme.text.muted}>SUBAGENTS</text>
                 <For each={nodes()}>
                     {(node) => (
-                        <text fg={context.data.session.status(node.id) === 'running' ? context.theme.accent.base : context.theme.text.muted}>
+                        <text
+                            fg={
+                                context.data.session.status(node.id) === 'running'
+                                    ? (context.theme.accent?.base ?? context.theme.text.base)
+                                    : context.theme.text.muted
+                            }>
                             {'  '.repeat(node.depth + 1)}
                             {node.agent ?? 'agent'} · {modelLabel(node.model)} · {context.data.session.status(node.id)}
                             {node.createdAt ? ` · ${formatElapsed(node.createdAt)}` : ''}
@@ -121,7 +132,7 @@ const VerificationPanel = (props: { sessionID: string }) => {
                         <text
                             fg={
                                 outcome.status === 'RUNNING'
-                                    ? context.theme.accent.base
+                                    ? (context.theme.accent?.base ?? context.theme.text.base)
                                     : outcome.status === 'DONE'
                                       ? context.theme.text.muted
                                       : context.theme.text.base
@@ -158,7 +169,13 @@ const ContextPanel = (props: { sessionID: string }) => {
             limitText: limit === undefined ? '' : ` / ${formatTokens(limit)} (${percent === undefined ? '?' : percent.toFixed(0)}%)`,
         }
     }
-    const jobs = () => context.data.job.list(props.sessionID)
+    const jobs = () => {
+        try {
+            return context.data.job.list(props.sessionID)
+        } catch {
+            return []
+        }
+    }
     const current = () => context.ui.model.current()
 
     return (
@@ -258,7 +275,7 @@ export default Plugin.define({
             context.ui.slot({
                 append: 'session.panel',
                 render: (input) => (
-                    <Show when={input.name === 'context'}>
+                    <Show when={input.name === 'oh-pencode.context'}>
                         <ContextPanel sessionID={input.sessionID} />
                     </Show>
                 ),
@@ -266,6 +283,7 @@ export default Plugin.define({
             ...registerNotifications(context),
         ]
         context.keymap.layer(() => ({
+            mode: 'global',
             commands: [
                 {
                     id: 'oh-pencode.context',
@@ -274,7 +292,7 @@ export default Plugin.define({
                     slash: { name: 'context' },
                     palette: true,
                     run: () => {
-                        context.ui.panel.open('context')
+                        context.ui.panel.open('oh-pencode.context')
                     },
                 },
             ],

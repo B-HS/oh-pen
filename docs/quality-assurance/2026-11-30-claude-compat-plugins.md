@@ -27,6 +27,14 @@
 - [ ] 실제 worktree checkout에서 subagent가 파일을 수정하는 흐름과 subagent 트리·검증 패널의 TUI 화면은 미확인
 - 위험: worktree가 실패하거나 native 호출이 시작되지 않으면 checkout과 빈 child session이 남는다. 경로는 `warnings`에 남기고 검토 후 수동 제거한다.
 
+## 공식 문서 정합 (2026-12-01)
+
+- [x] 120 tests, typecheck, build, 전역 설치 verify
+- [x] worktree 이동 확인(`waitForSessionDirectory`), 429 status 재시도, 패널·keymap 이름 단위 검증
+- [x] Stop/SubagentStop을 `session.execution.*` 이벤트로 전환 — `experimental.idle` 의존 제거
+- [ ] `session.move`가 실제 worktree에서 즉시 반영되는지, synthetic `resume`으로 Stop이 이어지는지는 실서비스 미확인. 이동 확인이 실패하면 위임 준비가 중단된다.
+- [ ] TUI `/context`와 패널·트리는 TUI 재시작 후 화면 확인 필요.
+
 ## 테스트 부채
 
 - Stop hook이 `session.synthetic(resume: true)`로 턴을 이어 붙이는 흐름은 실제 서비스에서 미확인.

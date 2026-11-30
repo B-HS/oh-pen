@@ -5,6 +5,7 @@ import { readManifest } from './fs.ts'
 import { manifestFile } from './paths.ts'
 import { parseModelRef } from './models.ts'
 import { SessionIdSchema } from './runtime-contract.ts'
+import { waitForSessionDirectory } from './session-location.ts'
 import { PEN_STATUS_METADATA_KEY, PenStatusInputSchema } from './opencode-plugin-status.ts'
 import { retryDelayMs, shouldRetryRateLimit } from './retry-policy.ts'
 import { PluginResultInputSchema, PluginTaskInputSchema, createTaskController } from './opencode-plugin-tasks.ts'
@@ -34,6 +35,7 @@ export default Plugin.define({
                 const created = await context.worktree.create({ projectID, name })
                 return { directory: created.directory }
             },
+            removeWorktree: (directory, projectID) => context.worktree.remove({ projectID, directory, force: true }),
             createSession: async (input) => {
                 const created = await context.session.create({
                     parentID: input.parentID,
@@ -42,6 +44,14 @@ export default Plugin.define({
                     title: input.title,
                     location: { directory: input.directory },
                 })
+                if (created.location.directory !== input.directory) {
+                    await context.session.move({ sessionID: created.id, directory: input.directory })
+                    const moved = await waitForSessionDirectory({
+                        get: () => context.session.get({ sessionID: created.id }),
+                        directory: input.directory,
+                    })
+                    if (!moved) throw new Error(`child session을 worktree로 옮기지 못했습니다: ${input.directory}`)
+                }
                 return { id: created.id }
             },
             readModelAliases: async () => (await readManifest(manifestFile()))?.modelAliases ?? {},
@@ -114,7 +124,6 @@ export default Plugin.define({
             })
         })
         const startedSessions = new Set<string>()
-        const submittedPrompts = new Map<string, string>()
         const contextRegistration = await context.session.hook('context', async (event) => {
             if (!startedSessions.has(event.sessionID)) {
                 startedSessions.add(event.sessionID)
@@ -144,7 +153,6 @@ export default Plugin.define({
         })
         const promptRegistration = await context.session.hook('prompt', async (event) => {
             const prompt = z.object({ text: z.string() }).parse(event.prompt)
-            if (submittedPrompts.get(event.sessionID) === prompt.text) return
             if (!(await hooks.hasRules('UserPromptSubmit'))) return
             const session = z
                 .object({ parentID: z.string().optional(), location: z.object({ directory: z.string() }).passthrough().optional() })
@@ -159,43 +167,104 @@ export default Plugin.define({
                 })
                 .catch(() => undefined)
             if (!outcome) return
-            if (outcome.blocked) throw new Error(`[hook:UserPromptSubmit] ${outcome.message.slice(0, 2_000)}`)
-            submittedPrompts.set(event.sessionID, prompt.text)
-            if (outcome.additionalContext) event.prompt.text = `${prompt.text}\n\n${outcome.additionalContext}`
+            const promptContext = [
+                outcome.additionalContext,
+                outcome.blocked ? `UserPromptSubmit hook: ${outcome.message.slice(0, 2_000)}` : undefined,
+            ]
+                .filter((value) => value !== undefined && value.length > 0)
+                .join('\n\n')
+            if (promptContext.length > 0) event.prompt.text = `${prompt.text}\n\n${promptContext}`
         })
         const retryRegistration = await context.session.hook('retry', (event) => {
-            const error = z.object({ type: z.string().optional(), message: z.string().optional() }).passthrough().safeParse(event.error)
+            const error = z
+                .object({ type: z.string().optional(), message: z.string().optional(), status: z.number().optional() })
+                .passthrough()
+                .safeParse(event.error)
             if (!error.success || !shouldRetryRateLimit(error.data, event.attempt)) return
             event.decision = { retry: true, delay: retryDelayMs(event.attempt) }
         })
-        const notificationAbort = new AbortController()
-        const notificationLoop = (async () => {
+        const eventAbort = new AbortController()
+        const stopContinuations = new Map<string, number>()
+        const lastExecution = new Map<string, number>()
+        const handleExecution = async (sessionID: string, type: string) => {
+            const session = z
+                .object({
+                    agent: z.string().optional(),
+                    parentID: z.string().optional(),
+                    location: z.object({ directory: z.string() }).passthrough().optional(),
+                })
+                .passthrough()
+                .parse(await context.session.get({ sessionID }))
+            if (session.parentID !== undefined) {
+                if (type === 'session.execution.succeeded' && (await hooks.hasRules('SubagentStop')))
+                    await hooks.subagentStop({ sessionID, directory: session.location?.directory })
+                return
+            }
+            if (type !== 'session.execution.succeeded') return
+            if (session.agent !== undefined && session.agent !== 'pen') return
+            if (!(await hooks.hasRules('Stop'))) return
+            const now = Date.now()
+            if (now - (lastExecution.get(sessionID) ?? 0) < 500) return
+            lastExecution.set(sessionID, now)
+            const continuations = stopContinuations.get(sessionID) ?? 0
+            const outcome = await hooks.stop({
+                sessionID,
+                directory: session.location?.directory,
+                stopHookActive: continuations > 0,
+            })
+            if (!outcome.blocked) {
+                stopContinuations.set(sessionID, 0)
+                return
+            }
+            if (continuations >= MAX_STOP_CONTINUATIONS) return
+            stopContinuations.set(sessionID, continuations + 1)
+            await context.session.synthetic({
+                sessionID,
+                text: `[Stop hook ${continuations + 1}/${MAX_STOP_CONTINUATIONS}] ${outcome.message.slice(0, 2_000)}`,
+                resume: true,
+            })
+        }
+        const eventLoop = (async () => {
             for await (const event of context.event.subscribe({
-                types: ['permission.asked', 'form.created'],
-                signal: notificationAbort.signal,
+                types: [
+                    'permission.asked',
+                    'form.created',
+                    'session.execution.succeeded',
+                    'session.execution.failed',
+                    'session.execution.interrupted',
+                ],
+                signal: eventAbort.signal,
             })) {
                 try {
-                    if (!(await hooks.hasRules('Notification'))) continue
                     const payload = z
                         .object({ type: z.string(), data: z.record(z.string(), z.unknown()) })
                         .passthrough()
                         .parse(event)
                     const data = payload.data
-                    const form = z.object({ sessionID: z.string(), title: z.string().optional() }).safeParse(data.form)
-                    const permission = z
-                        .object({ sessionID: z.string(), action: z.string(), resources: z.array(z.string()).default([]) })
-                        .safeParse(data)
-                    const target = permission.success
-                        ? { sessionID: permission.data.sessionID, message: `${permission.data.action} ${permission.data.resources.join(', ')}` }
-                        : form.success
-                          ? { sessionID: form.data.sessionID, message: form.data.title ?? 'form 응답 대기' }
-                          : undefined
-                    if (!target) continue
-                    await hooks.notification({
-                        sessionID: target.sessionID,
-                        directory: await sessionDirectory(target.sessionID),
-                        message: target.message,
-                    })
+                    if (payload.type === 'permission.asked' || payload.type === 'form.created') {
+                        if (!(await hooks.hasRules('Notification'))) continue
+                        const form = z.object({ sessionID: z.string(), title: z.string().optional() }).safeParse(data.form)
+                        const permission = z
+                            .object({ sessionID: z.string(), action: z.string(), resources: z.array(z.string()).default([]) })
+                            .safeParse(data)
+                        const target = permission.success
+                            ? {
+                                  sessionID: permission.data.sessionID,
+                                  message: `${permission.data.action} ${permission.data.resources.join(', ')}`,
+                              }
+                            : form.success
+                              ? { sessionID: form.data.sessionID, message: form.data.title ?? 'form 응답 대기' }
+                              : undefined
+                        if (!target) continue
+                        await hooks.notification({
+                            sessionID: target.sessionID,
+                            directory: await sessionDirectory(target.sessionID),
+                            message: target.message,
+                        })
+                        continue
+                    }
+                    const execution = z.object({ sessionID: z.string() }).safeParse(data)
+                    if (execution.success) await handleExecution(execution.data.sessionID, payload.type)
                 } catch {
                     continue
                 }
@@ -238,59 +307,13 @@ export default Plugin.define({
             if (event.status === 'completed' && outcome.feedback)
                 event.result = { ...event.result, content: hooks.appendFeedback(event.result.content, outcome.feedback.slice(0, 2_000)) }
         })
-        const stopSignatures = new Map<string, string>()
-        const stopContinuations = new Map<string, number>()
-        const idleRegistration = await context.session.hook('experimental.idle', async (event) => {
-            try {
-                await handleIdle(event.sessionID, event.background.length)
-            } catch {
-                return
-            }
-        })
-        const handleIdle = async (sessionID: string, backgroundCount: number) => {
-            if (backgroundCount > 0) return
-            const session = z
-                .object({
-                    agent: z.string().optional(),
-                    parentID: z.string().optional(),
-                    location: z.object({ directory: z.string() }).passthrough().optional(),
-                })
-                .passthrough()
-                .parse(await context.session.get({ sessionID }))
-            if (session.parentID !== undefined) {
-                if (await hooks.hasRules('SubagentStop')) await hooks.subagentStop({ sessionID, directory: session.location?.directory })
-                return
-            }
-            if (session.agent !== undefined && session.agent !== 'pen') return
-            if (!(await hooks.hasRules('Stop'))) return
-            const messages = z
-                .array(z.object({ id: z.string(), type: z.string(), finish: z.string().optional() }).passthrough())
-                .parse(await context.session.context({ sessionID }))
-            const signature = messages.filter((message) => message.type === 'assistant').at(-1)?.id
-            if (!signature || stopSignatures.get(sessionID) === signature) return
-            stopSignatures.set(sessionID, signature)
-            const continuations = stopContinuations.get(sessionID) ?? 0
-            const outcome = await hooks.stop({ sessionID, directory: session.location?.directory, stopHookActive: continuations > 0 })
-            if (!outcome.blocked) {
-                stopContinuations.set(sessionID, 0)
-                return
-            }
-            if (continuations >= MAX_STOP_CONTINUATIONS) return
-            stopContinuations.set(sessionID, continuations + 1)
-            await context.session.synthetic({
-                sessionID,
-                text: `[Stop hook ${continuations + 1}/${MAX_STOP_CONTINUATIONS}] ${outcome.message.slice(0, 2_000)}`,
-                resume: true,
-            })
-        }
         return async () => {
             tasks.dispose()
             await Promise.all([
-                notificationAbort.abort(),
-                notificationLoop,
+                eventAbort.abort(),
+                eventLoop,
                 retryRegistration.dispose(),
                 promptRegistration.dispose(),
-                idleRegistration.dispose(),
                 afterRegistration.dispose(),
                 beforeRegistration.dispose(),
                 contextRegistration.dispose(),

@@ -90,6 +90,7 @@ export type TaskControllerDeps = {
     interruptSession?: (sessionID: string) => Promise<unknown>
     createWorktree?: (name: string, projectID: string) => Promise<{ directory: string }>
     createSession?: (input: { parentID: string; agent: string; model: string; directory: string; title: string }) => Promise<{ id: string }>
+    removeWorktree?: (directory: string, projectID: string) => Promise<unknown>
     storage: { get: (key: string) => Promise<unknown>; set: (key: string, value: string) => Promise<void> }
     now?: () => number
 }
@@ -224,13 +225,19 @@ export const createTaskController = (deps: TaskControllerDeps) => {
                 throw new Error('worktree 격리를 지원하지 않는 환경입니다. isolation 을 shared 로 두거나 OpenCode 2.4 이상에서 실행하세요.')
             if (!parent.projectID) throw new Error('parent session 의 projectID 를 찾지 못해 worktree 를 만들 수 없습니다.')
             const created = await deps.createWorktree(`${contract.taskId}-${Date.now().toString(36)}`, parent.projectID)
-            const child = await deps.createSession({
-                parentID: parentSessionId,
-                agent: contract.agent,
-                model: contract.model,
-                directory: created.directory,
-                title: `pen ${contract.taskId}`,
-            })
+            let child: { id: string }
+            try {
+                child = await deps.createSession({
+                    parentID: parentSessionId,
+                    agent: contract.agent,
+                    model: contract.model,
+                    directory: created.directory,
+                    title: `pen ${contract.taskId}`,
+                })
+            } catch (error) {
+                await deps.removeWorktree?.(created.directory, parent.projectID).catch(() => undefined)
+                throw error
+            }
             childSessionId = child.id
             worktree = created.directory
             warnings.push(`worktree 격리: ${created.directory} (child ${childSessionId})`)
