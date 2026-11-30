@@ -1,5 +1,31 @@
 # PROCESS
 
+## 작업: OpenCode 2.4 정합·pen_subagent 계약 오류 제거·모델 별칭화 (2026-11-30)
+
+- [x] a. 현재 구현과 OpenCode v2.4.3 설치본 계약 확인 — native `subagent`는 항상 background로 즉시 `{sessionID, status: "running"}`을 반환하고 `model` 인자를 직접 받음. plugin의 `execute.after` 즉시 결과 판독이 "정상적으로 끝난 assistant 결과가 없습니다." 오류의 원인
+- [x] b. llm-rules OpenCode 에디션 대조 — 룰에는 모델 버전 없이 이름만(결정 3), 위임 계약 5요소 압축, 시작 질문은 이 저장소 D17 유지
+- [x] c. 계약 입력 정규화·오류 메시지 개선 — `src/task-normalize.ts`, `src/runtime-contract.ts`
+- [x] d. 모델 별칭 해석과 설치 프로필 별칭화 — `src/model-alias.ts`, `src/models.ts`, `src/cli.ts`
+- [x] e. plugin을 background native subagent 계약으로 재작성 — `src/opencode-plugin.ts`, `src/opencode-plugin-tasks.ts`, `pen_result`
+- [x] f. 프롬프트·문서 동기화, 독립 리뷰 결함 6건 수정, 91 tests·typecheck·build, 전역 설치(Claude 별칭 → opus-5-5/sonnet-5-5) verify 141 ok, 실서비스 smoke `smoke-oc24-alias` DONE
+- [x] g. 선별 commit·push — `83852cf`, `15ec8d4`, `256b515`, 기록 커밋
+
+### 위임 기록
+
+| taskId | 역할·모델 | native sessionID | 소유 파일 | 상태 |
+| --- | --- | --- | --- | --- |
+| `oc24-native-subagent-contract` | doc-pen · sonnet | `ses_dd3723a1fffewp7Rnt5E05ZNIn` | `docs/opencode/v2-subagent-plugin.md` | PARTIAL(검증 권한) → 메인 `test -s` 통과 |
+| `llm-rules-adoption-research` | research-pen · sonnet | `ses_dd3705765ffe0otseGUlK2OF7V` | 없음 | PARTIAL(외부 경로 권한) → 메인이 직접 llm-rules 확인 |
+| `docs-sync-oc24-alias` | sub-pen · sonnet | `ses_dd35526faffeuSYU8JLFEQpB9Z` | README, docs/pen/*, docs/opencode/v2-agents.md, scripts/site/pages.ts | DONE, `bun test scripts` 메인 재확인 |
+| `review-plugin-oc24` | review-pen · opus | `ses_dd354b7e0ffeShmkLzxyVVNtTk` | 없음 | DONE, 결함 6건 반영·회귀 테스트 추가 |
+| `smoke-oc24-alias` | explore-pen · sonnet 별칭 | `ses_dd34f0fadffeY4AqRI2oWk9R94` | 없음 | 새 plugin 실서비스 DONE, `pen_result` 검증 통과 |
+
+### 실행 계약
+
+- 사용자 선택: workflow 사용, subagent 모델은 Claude opus·sonnet을 pen이 역할별로 지정. 단 설치된 plugin 버그로 native child 결과 회수가 실패해 구현은 메인이 직접 수행하고, 수정 plugin 설치 후 독립 검증에 subagent를 사용한다.
+- OpenCode 기준: 설치본 v2.4.3, `@opencode/plugin` 2.4.3 타입 정의와 바이너리 내 subagent tool 정의.
+- 기준: 사용자 AGENTS 지시, `~/.config/opencode/llm-rules/{common,comments,security,git}.md`, llm-rules `docs/acknowledge/2026-11-15-provider-optimization-audit.md`.
+
 ## 작업: README·웹 랜딩 v0.4 기능 노출 보강 (2026-09-24)
 
 - [x] a. README·랜딩·배포 소스 대조 — README에는 상세 내용이 있으나 상단 탐색이 누락됐고, 랜딩은 모델 문구만 갱신되어 Goal/Todo·Claude Code 호환이 직접 노출되지 않음을 확인

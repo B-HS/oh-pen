@@ -41,9 +41,13 @@
 | D17 | 작업 시작 질문 | **새 도구 작업마다 workflow와 subagent 모델 방식을 함께 질문** | 기본 GPT 배정·pen 상속·역할별 연결 모델 중 선택, 재개 경계에서 재질문 |
 | D18 | 작업별 모델 적용 | ~~agent `.md` 수정 금지, `opencode run --agent --model` 호출별 지정~~ → **D19로 대체** | v2.0.10 당시 native child 모델 전환 경로를 찾지 못해 별도 CLI를 사용했던 결정 |
 | D19 | native child 호출별 모델 | **V2 plugin이 child prompt admission에서 session model을 전환** | native `subagent`가 `parentID`를 만들고 UI에 표시됨. 설치 agent·root 설정은 변경하지 않음 |
-| D20 | 모델 프로필 | **Codex는 Sol xhigh/Luna max, Claude는 Opus 5.5 high/Sonnet 5 xhigh** | main과 나머지 역할을 명시적으로 분리 |
+| D20 | 모델 프로필 | ~~Codex는 Sol xhigh/Luna max, Claude는 Opus 5.5 high/Sonnet 5 xhigh~~ → **D24로 대체** | 버전 고정 표기였던 결정 |
 | D21 | Goal·Todo UI | **`/goal` + `pen_status` + TUI `sidebar.content`** | 세션 목표를 저장하고 최신 전체 Todo를 우측 sidebar에 표시 |
 | D22 | Claude Code 설정 | **global CLAUDE.md·commands를 V2 경로에 symlink하고 project AGENTS 탐색 비활성화** | V2에는 Claude fallback이 없으므로 공식 경로와 환경 변수를 사용 |
+| D23 | OpenCode 2.4 위임 경로 (2026-11-30) | **native `subagent`의 `model` 인자 + background 실행 + `pen_result` 회수** | 2.3부터 subagent가 background 전용이고 `model` 인자를 받음. D19의 prompt admission 전환을 대체 |
+| D24 | 모델 표기 (2026-11-30) | **프로필·프롬프트는 버전 없는 별칭(Sol·Luna·Opus·Sonnet), installer·plugin이 연결된 최신 모델로 해석** | llm-rules 결정 3(룰에는 이름만)과 사용자 지시. Claude는 pen·sub·research·security·review에 Opus high, explore·doc·verify에 Sonnet xhigh |
+| D25 | 위임 계약 입력 (2026-11-30) | **필수는 taskId·agent·goal, 나머지는 정규화하고 경고로 알림** | 외부·디렉터리 readFiles, 읽기 전용 ownedFiles, 누락 배열 때문에 반복 거부되던 문제 해소. 비밀 경로와 쓰기 역할의 외부 소유만 오류 |
+| D26 | llm-rules 위임 규칙과 관계 (2026-11-30) | **D17 시작 질문 유지, workflow A 선택을 사용자의 위임 요청으로 간주** | llm-rules 코어는 요청 시에만 위임하지만 프로젝트 합의가 우선한다 |
 
 ## 3. 전제 (실측으로 확인)
 
