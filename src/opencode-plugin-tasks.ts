@@ -166,10 +166,11 @@ export const createTaskController = (deps: TaskControllerDeps) => {
 
     const resolveTaskModel = async (agentID: string, requested: string | undefined, agentModel: unknown, parentModel: unknown) => {
         const parent = ModelRefObjectSchema.safeParse(parentModel)
-        const alias = requested ?? (await deps.readModelAliases?.())?.[agentID]
-        if (alias) return resolveModelAlias(alias, toCandidates(await deps.listModels()), { preferredProviderID: parent.data?.providerID })
+        if (requested) return resolveModelAlias(requested, toCandidates(await deps.listModels()), { preferredProviderID: parent.data?.providerID })
         const installed = ModelRefObjectSchema.safeParse(agentModel)
         if (installed.success) return formatModelRef(installed.data)
+        const alias = (await deps.readModelAliases?.())?.[agentID]
+        if (alias) return resolveModelAlias(alias, toCandidates(await deps.listModels()), { preferredProviderID: parent.data?.providerID })
         if (parent.success) return formatModelRef(parent.data)
         throw new Error(
             '역할에 설치된 모델과 현재 세션 모델을 모두 찾지 못했습니다. contract.model 에 opus·sonnet 같은 별칭이나 provider/model 을 지정하세요.',

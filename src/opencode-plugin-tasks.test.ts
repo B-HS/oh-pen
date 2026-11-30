@@ -9,7 +9,7 @@ const STARTED_AT = 1_000
 
 const agentData = async (agentID: string) => {
     const file = parseAgentFile(await Bun.file(join(import.meta.dir, '..', 'assets', 'agents', `${agentID}.md`)).text())
-    return { data: { id: agentID, ...file, model: { providerID: 'anthropic', id: 'claude-sonnet-5-5', variant: 'xhigh' } } }
+    return { data: { id: agentID, ...file } }
 }
 
 const assistant = (
@@ -67,9 +67,16 @@ const createHarness = (messages: unknown[] = [], clock = { now: STARTED_AT }, ag
                     variants: [{ id: 'high' }],
                     time: { released: 1 },
                 },
+                {
+                    id: 'anthropic/claude-sonnet-5-5',
+                    modelID: 'claude-sonnet-5-5',
+                    providerID: 'anthropic',
+                    variants: [{ id: 'xhigh' }],
+                    time: { released: 3 },
+                },
             ],
         }),
-        readModelAliases: async () => ({ 'explore-pen': 'opus#high' }),
+        readModelAliases: async () => ({ 'explore-pen': 'opus#high', 'review-pen': 'sonnet#xhigh' }),
         interruptSession: async (sessionID) => void interrupted.push(sessionID),
         createWorktree: async (name) => {
             createdWorktrees.push(name)
@@ -114,6 +121,15 @@ describe('pen_subagent 작업 수명 주기', () => {
         expect(prepared.contract.model).toBe('anthropic/claude-opus-5-5#high')
         const fallback = await controller.prepare({ contract: { taskId: 'y', agent: 'review-pen', goal: '검토' } }, PARENT)
         expect(fallback.contract.model).toBe('anthropic/claude-sonnet-5-5#xhigh')
+        controller.dispose()
+    })
+
+    test('사용자가 agent 파일에 남긴 모델은 설치 프로필보다 우선한다', async () => {
+        const { controller } = createHarness([], undefined, {
+            'explore-pen': { model: { providerID: 'anthropic', id: 'claude-opus-5', variant: 'high' } },
+        })
+        const prepared = await controller.prepare({ contract: { taskId: 'user-model', agent: 'explore-pen', goal: '조사' } }, PARENT)
+        expect(prepared.contract.model).toBe('anthropic/claude-opus-5#high')
         controller.dispose()
     })
 
