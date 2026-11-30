@@ -12,7 +12,10 @@ const agentData = async (agentID: string) => {
     return { data: { id: agentID, ...file, model: { providerID: 'anthropic', id: 'claude-sonnet-5-5', variant: 'xhigh' } } }
 }
 
-const assistant = (text: string, model = { providerID: 'anthropic', id: 'claude-opus-5-5', variant: 'high' }) => ({
+const assistant = (
+    text: string,
+    model: { providerID: string; id: string; variant?: string } = { providerID: 'anthropic', id: 'claude-opus-5-5', variant: 'high' },
+) => ({
     type: 'assistant',
     agent: 'explore-pen',
     model,
@@ -21,14 +24,31 @@ const assistant = (text: string, model = { providerID: 'anthropic', id: 'claude-
     finish: 'stop',
 })
 
-const createHarness = (messages: unknown[] = [], clock = { now: STARTED_AT }) => {
+const createHarness = (messages: unknown[] = [], clock = { now: STARTED_AT }, agentOverrides: Record<string, unknown> = {}) => {
     const store = new Map<string, unknown>()
     const interrupted: string[] = []
+    const createdWorktrees: string[] = []
+    const createdSessions: Array<{ parentID: string; agent: string; model: string; directory: string }> = []
     const controller = createTaskController({
-        getAgent: agentData,
+        getAgent: async (agentID: string) => {
+            const base = (await agentData(agentID)).data
+            const override = agentOverrides[agentID] as { permissions?: unknown[] } | undefined
+            return {
+                data: {
+                    ...base,
+                    ...override,
+                    permissions: override?.permissions ? [...base.permissions, ...override.permissions] : base.permissions,
+                },
+            }
+        },
         getSession: async (sessionID) =>
             sessionID === PARENT
-                ? { id: PARENT, model: { providerID: 'anthropic', id: 'claude-opus-5-5' }, location: { directory: '/work/project' } }
+                ? {
+                      id: PARENT,
+                      projectID: 'prj_1',
+                      model: { providerID: 'anthropic', id: 'claude-opus-5-5' },
+                      location: { directory: '/work/project' },
+                  }
                 : { id: sessionID, parentID: PARENT },
         getSessionMessages: async () => messages,
         listModels: async () => ({
@@ -51,10 +71,18 @@ const createHarness = (messages: unknown[] = [], clock = { now: STARTED_AT }) =>
         }),
         readModelAliases: async () => ({ 'explore-pen': 'opus#high' }),
         interruptSession: async (sessionID) => void interrupted.push(sessionID),
+        createWorktree: async (name) => {
+            createdWorktrees.push(name)
+            return { directory: '/tmp/worktrees/wt-1' }
+        },
+        createSession: async (input) => {
+            createdSessions.push(input)
+            return { id: 'ses_worktree_child' }
+        },
         storage: { get: async (key) => store.get(key), set: async (key, value) => void store.set(key, value) },
         now: () => clock.now,
     })
-    return { controller, store, interrupted }
+    return { controller, store, interrupted, createdWorktrees, createdSessions }
 }
 
 const INPUT = {
@@ -198,5 +226,39 @@ describe('pen_subagent 작업 수명 주기', () => {
             controller.beforeNativeCall(PARENT, { description: 'fix', prompt: 'fix', agent: 'explore-pen', sessionID: 'ses_other' }),
         ).toBeUndefined()
         expect(() => controller.beforeNativeCall(PARENT, { description: 'new', prompt: 'new', agent: 'explore-pen' })).toThrow('pen_subagent')
+    })
+
+    test('worktree 격리는 별도 checkout과 child session을 먼저 만든다', async () => {
+        const { controller, createdWorktrees, createdSessions } = createHarness()
+        const prepared = await controller.prepare(
+            {
+                contract: {
+                    taskId: 'isolated',
+                    agent: 'sub-pen',
+                    goal: '구현',
+                    ownedFiles: ['src/a.ts'],
+                    isolation: 'worktree',
+                },
+            },
+            PARENT,
+        )
+        expect(createdWorktrees).toHaveLength(1)
+        expect(createdSessions[0]).toMatchObject({ parentID: PARENT, agent: 'sub-pen', directory: '/tmp/worktrees/wt-1' })
+        expect(prepared.expected.sessionID).toBe('ses_worktree_child')
+        expect(prepared.warnings.join('\n')).toContain('worktree 격리')
+        controller.dispose()
+    })
+
+    test('예산을 넘긴 child는 중단되고 FAILED가 된다', async () => {
+        const messages: unknown[] = [{ ...assistant('x'), tokens: { input: 5000, output: 100, cache: { read: 0, write: 0 } }, finish: 'tool-calls' }]
+        const { controller, interrupted } = createHarness(messages)
+        const { expected } = await controller.prepare(
+            { contract: { taskId: 'budget', agent: 'sub-pen', goal: '구현', ownedFiles: ['src/a.ts'], limits: { maxTokens: 100 } } },
+            PARENT,
+        )
+        await controller.afterNativeCall(PARENT, expected, { status: 'completed', metadata: { sessionID: CHILD } })
+        expect(await controller.collect({ taskId: 'budget' }, PARENT)).toMatchObject({ status: 'FAILED' })
+        expect(interrupted).toEqual([CHILD])
+        controller.dispose()
     })
 })

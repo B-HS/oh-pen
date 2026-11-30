@@ -3,8 +3,10 @@ import { z } from 'zod'
 import { createClaudeHookBridge } from './hooks-bridge.ts'
 import { readManifest } from './fs.ts'
 import { manifestFile } from './paths.ts'
+import { parseModelRef } from './models.ts'
 import { SessionIdSchema } from './runtime-contract.ts'
 import { PEN_STATUS_METADATA_KEY, PenStatusInputSchema } from './opencode-plugin-status.ts'
+import { retryDelayMs, shouldRetryRateLimit } from './retry-policy.ts'
 import { PluginResultInputSchema, PluginTaskInputSchema, createTaskController } from './opencode-plugin-tasks.ts'
 
 const statusStorageKey = (sessionId: string) => `pen-status:${sessionId}`
@@ -28,6 +30,20 @@ export default Plugin.define({
             getSessionMessages: (sessionID) => context.session.context({ sessionID }),
             listModels: () => context.model.list({ types: ['chat'] }),
             interruptSession: (sessionID) => context.session.interrupt({ sessionID }),
+            createWorktree: async (name, projectID) => {
+                const created = await context.worktree.create({ projectID, name })
+                return { directory: created.directory }
+            },
+            createSession: async (input) => {
+                const created = await context.session.create({
+                    parentID: input.parentID,
+                    agent: input.agent,
+                    model: parseModelRef(input.model),
+                    title: input.title,
+                    location: { directory: input.directory },
+                })
+                return { id: created.id }
+            },
             readModelAliases: async () => (await readManifest(manifestFile()))?.modelAliases ?? {},
             storage: context.storage,
         })
@@ -97,7 +113,24 @@ export default Plugin.define({
                 },
             })
         })
+        const startedSessions = new Set<string>()
+        const submittedPrompts = new Map<string, string>()
         const contextRegistration = await context.session.hook('context', async (event) => {
+            if (!startedSessions.has(event.sessionID)) {
+                startedSessions.add(event.sessionID)
+                if (await hooks.hasRules('SessionStart')) {
+                    const session = z
+                        .object({ parentID: z.string().optional(), location: z.object({ directory: z.string() }).passthrough().optional() })
+                        .passthrough()
+                        .parse(await context.session.get({ sessionID: event.sessionID }))
+                    if (session.parentID === undefined) {
+                        const outcome = await hooks
+                            .sessionStart({ sessionID: event.sessionID, directory: session.location?.directory })
+                            .catch(() => undefined)
+                        if (outcome?.additionalContext) event.system.push({ type: 'text', text: outcome.additionalContext })
+                    }
+                }
+            }
             const stored = await context.storage.get(statusStorageKey(event.sessionID))
             const status = PenStatusInputSchema.safeParse(stored)
             if (!status.success) return
@@ -109,6 +142,65 @@ export default Plugin.define({
                 ].join('\n'),
             })
         })
+        const promptRegistration = await context.session.hook('prompt', async (event) => {
+            const prompt = z.object({ text: z.string() }).parse(event.prompt)
+            if (submittedPrompts.get(event.sessionID) === prompt.text) return
+            if (!(await hooks.hasRules('UserPromptSubmit'))) return
+            const session = z
+                .object({ parentID: z.string().optional(), location: z.object({ directory: z.string() }).passthrough().optional() })
+                .passthrough()
+                .parse(await context.session.get({ sessionID: event.sessionID }))
+            if (session.parentID !== undefined) return
+            const outcome = await hooks
+                .promptSubmit({
+                    sessionID: event.sessionID,
+                    directory: session.location?.directory,
+                    prompt: prompt.text,
+                })
+                .catch(() => undefined)
+            if (!outcome) return
+            if (outcome.blocked) throw new Error(`[hook:UserPromptSubmit] ${outcome.message.slice(0, 2_000)}`)
+            submittedPrompts.set(event.sessionID, prompt.text)
+            if (outcome.additionalContext) event.prompt.text = `${prompt.text}\n\n${outcome.additionalContext}`
+        })
+        const retryRegistration = await context.session.hook('retry', (event) => {
+            const error = z.object({ type: z.string().optional(), message: z.string().optional() }).passthrough().safeParse(event.error)
+            if (!error.success || !shouldRetryRateLimit(error.data, event.attempt)) return
+            event.decision = { retry: true, delay: retryDelayMs(event.attempt) }
+        })
+        const notificationAbort = new AbortController()
+        const notificationLoop = (async () => {
+            for await (const event of context.event.subscribe({
+                types: ['permission.asked', 'form.created'],
+                signal: notificationAbort.signal,
+            })) {
+                try {
+                    if (!(await hooks.hasRules('Notification'))) continue
+                    const payload = z
+                        .object({ type: z.string(), data: z.record(z.string(), z.unknown()) })
+                        .passthrough()
+                        .parse(event)
+                    const data = payload.data
+                    const form = z.object({ sessionID: z.string(), title: z.string().optional() }).safeParse(data.form)
+                    const permission = z
+                        .object({ sessionID: z.string(), action: z.string(), resources: z.array(z.string()).default([]) })
+                        .safeParse(data)
+                    const target = permission.success
+                        ? { sessionID: permission.data.sessionID, message: `${permission.data.action} ${permission.data.resources.join(', ')}` }
+                        : form.success
+                          ? { sessionID: form.data.sessionID, message: form.data.title ?? 'form 응답 대기' }
+                          : undefined
+                    if (!target) continue
+                    await hooks.notification({
+                        sessionID: target.sessionID,
+                        directory: await sessionDirectory(target.sessionID),
+                        message: target.message,
+                    })
+                } catch {
+                    continue
+                }
+            }
+        })().catch(() => undefined)
         const beforeRegistration = await context.tool.hook('execute.before', async (event) => {
             if (event.tool === 'subagent') tasks.beforeNativeCall(event.sessionID, event.input)
             if (!(await hooks.hasRules('PreToolUse', event.tool))) return
@@ -157,7 +249,6 @@ export default Plugin.define({
         })
         const handleIdle = async (sessionID: string, backgroundCount: number) => {
             if (backgroundCount > 0) return
-            if (!(await hooks.hasRules('Stop'))) return
             const session = z
                 .object({
                     agent: z.string().optional(),
@@ -166,7 +257,12 @@ export default Plugin.define({
                 })
                 .passthrough()
                 .parse(await context.session.get({ sessionID }))
-            if (session.parentID !== undefined || (session.agent !== undefined && session.agent !== 'pen')) return
+            if (session.parentID !== undefined) {
+                if (await hooks.hasRules('SubagentStop')) await hooks.subagentStop({ sessionID, directory: session.location?.directory })
+                return
+            }
+            if (session.agent !== undefined && session.agent !== 'pen') return
+            if (!(await hooks.hasRules('Stop'))) return
             const messages = z
                 .array(z.object({ id: z.string(), type: z.string(), finish: z.string().optional() }).passthrough())
                 .parse(await context.session.context({ sessionID }))
@@ -190,6 +286,10 @@ export default Plugin.define({
         return async () => {
             tasks.dispose()
             await Promise.all([
+                notificationAbort.abort(),
+                notificationLoop,
+                retryRegistration.dispose(),
+                promptRegistration.dispose(),
                 idleRegistration.dispose(),
                 afterRegistration.dispose(),
                 beforeRegistration.dispose(),

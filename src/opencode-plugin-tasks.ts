@@ -9,11 +9,21 @@ import {
     readNativeSubagentSessionId,
 } from './opencode-plugin-native-subagent.ts'
 import type { NativeSubagentInput } from './opencode-plugin-native-subagent.ts'
-import { RUNTIME_LIMITS, SessionIdSchema, TaskContractSchema, TaskIdSchema, TaskResultSchema, validateResult } from './runtime-contract.ts'
+import {
+    RUNTIME_LIMITS,
+    SessionIdSchema,
+    TaskContractSchema,
+    TaskIdSchema,
+    TaskResultSchema,
+    isWriterAgent,
+    validateResult,
+} from './runtime-contract.ts'
 import type { TaskContract } from './runtime-contract.ts'
 import { isSessionSettled, readSessionResult } from './runtime-result.ts'
 import { digest } from './runtime-state.ts'
-import { TaskContractInputSchema, normalizeTaskContract, partitionRunnableChecks } from './task-normalize.ts'
+import { TaskContractInputSchema, normalizeTaskContract, partitionOwnedPermissions, partitionRunnableChecks } from './task-normalize.ts'
+import { parseModelRef } from './models.ts'
+import { summarizeUsage } from './session-usage.ts'
 
 export const PluginTaskInputSchema = z.object({
     contract: TaskContractInputSchema,
@@ -31,6 +41,7 @@ const SessionSchema = z
         id: SessionIdSchema,
         parentID: SessionIdSchema.optional(),
         agent: z.string().optional(),
+        projectID: z.string().optional(),
         model: ModelRefObjectSchema.nullish(),
         location: z.object({ directory: z.string() }).passthrough().optional(),
     })
@@ -77,6 +88,8 @@ export type TaskControllerDeps = {
     listModels: () => Promise<unknown>
     readModelAliases?: () => Promise<Record<string, string>>
     interruptSession?: (sessionID: string) => Promise<unknown>
+    createWorktree?: (name: string, projectID: string) => Promise<{ directory: string }>
+    createSession?: (input: { parentID: string; agent: string; model: string; directory: string; title: string }) => Promise<{ id: string }>
     storage: { get: (key: string) => Promise<unknown>; set: (key: string, value: string) => Promise<void> }
     now?: () => number
 }
@@ -88,6 +101,7 @@ type PendingTask = {
     parentSessionId: string
     directory: string | undefined
     startedAt: number
+    worktree: string | undefined
     timer: ReturnType<typeof setTimeout>
 }
 
@@ -188,6 +202,11 @@ export const createTaskController = (deps: TaskControllerDeps) => {
         const parsedContract = TaskContractSchema.safeParse({ ...normalized.contract, checks: checks.runnable })
         if (!parsedContract.success) throw new Error(`작업 계약을 고쳐 다시 호출하세요.\n${formatIssues(parsedContract.error, 'contract')}`)
         const contract = parsedContract.data
+        const ownedPermissions = partitionOwnedPermissions(contract.ownedFiles, agent.permissions)
+        if (ownedPermissions.denied.length > 0)
+            throw new Error(
+                `${contract.agent} 의 edit 권한이 없는 경로가 ownedFiles 에 있습니다: ${ownedPermissions.denied.join(', ')}. 역할을 바꾸거나 범위를 줄이세요.`,
+            )
         const contractHash = digest(JSON.stringify(contract))
         const stored = await readStored(contract.taskId)
         const isReusable = stored?.status === 'FAILED' && stored.childSessionId === undefined
@@ -198,7 +217,24 @@ export const createTaskController = (deps: TaskControllerDeps) => {
         if (resume && !stored?.childSessionId) throw new Error(`재개할 "${contract.taskId}" child 기록이 없습니다. resume: false 로 새로 시작하세요.`)
         if (resume && stored && (stored.contractHash !== contractHash || stored.parentSessionId !== parentSessionId))
             throw new Error('계약·모델 또는 parent session 이 기록과 다릅니다. 새 taskId 로 시작하세요.')
-        const childSessionId = resume ? stored?.childSessionId : undefined
+        let childSessionId = resume ? stored?.childSessionId : undefined
+        let worktree: string | undefined
+        if (!childSessionId && contract.isolation === 'worktree') {
+            if (!deps.createWorktree || !deps.createSession)
+                throw new Error('worktree 격리를 지원하지 않는 환경입니다. isolation 을 shared 로 두거나 OpenCode 2.4 이상에서 실행하세요.')
+            if (!parent.projectID) throw new Error('parent session 의 projectID 를 찾지 못해 worktree 를 만들 수 없습니다.')
+            const created = await deps.createWorktree(`${contract.taskId}-${Date.now().toString(36)}`, parent.projectID)
+            const child = await deps.createSession({
+                parentID: parentSessionId,
+                agent: contract.agent,
+                model: contract.model,
+                directory: created.directory,
+                title: `pen ${contract.taskId}`,
+            })
+            childSessionId = child.id
+            worktree = created.directory
+            warnings.push(`worktree 격리: ${created.directory} (child ${childSessionId})`)
+        }
         const expected = createNativeSubagentInput(contract, createTaskPrompt(contract), childSessionId)
         const queued = pending.get(parentSessionId) ?? []
         const previous = queued.find((item) => item.contract.taskId === contract.taskId)
@@ -210,11 +246,12 @@ export const createTaskController = (deps: TaskControllerDeps) => {
             parentSessionId,
             directory,
             startedAt: now(),
+            worktree,
             timer: setTimeout(() => removePending(item), contract.limits.timeoutMs),
         }
         pending.set(parentSessionId, [...(pending.get(parentSessionId) ?? []), item])
         guard.stage(parentSessionId)
-        return { contract, expected, warnings }
+        return { contract, expected, warnings, worktree }
     }
 
     const beforeNativeCall = (parentSessionId: string, input: unknown) => {
@@ -294,7 +331,18 @@ export const createTaskController = (deps: TaskControllerDeps) => {
         })
         if (!['RUNNING', 'INVALID'].includes(stored.status) || !stored.childSessionId) return view(stored)
         const contract = TaskContractSchema.parse(stored.contract)
-        const messages = await deps.getSessionMessages(stored.childSessionId)
+        const messages = z.array(z.unknown()).parse(await deps.getSessionMessages(stored.childSessionId))
+        const usage = summarizeUsage(messages)
+        const overBudget =
+            (contract.limits.maxTokens !== undefined && usage.totalTokens > contract.limits.maxTokens) ||
+            (contract.limits.maxCost !== undefined && usage.cost > contract.limits.maxCost)
+        if (overBudget) {
+            await deps.interruptSession?.(stored.childSessionId).catch(() => undefined)
+            const reason = `예산을 초과했습니다 (tokens ${usage.totalTokens}, cost $${usage.cost.toFixed(4)}). child 를 중단했습니다.`
+            const next: StoredTask = { ...stored, status: 'FAILED', reason }
+            await writeStored(next)
+            return view(next)
+        }
         if (!isSessionSettled(messages, stored.startedAt)) {
             if (now() - stored.startedAt <= contract.limits.timeoutMs) return view({ ...stored, status: 'RUNNING' })
             if (deps.interruptSession) {

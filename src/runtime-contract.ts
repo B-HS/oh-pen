@@ -64,6 +64,7 @@ export const TaskContractSchema = z
         checks: z.array(z.strictObject({ command: z.array(TextSchema).min(1), expectation: TextSchema })).default([]),
         dependsOn: z.array(TaskIdSchema).default([]),
         evidenceKeys: z.array(TaskIdSchema).default([]),
+        isolation: z.enum(['shared', 'worktree']).default('shared'),
         limits: z
             .strictObject({
                 timeoutMs: z.number().int().positive().max(RUNTIME_LIMITS.maxTimeoutMs).default(RUNTIME_LIMITS.timeoutMs),
@@ -71,6 +72,8 @@ export const TaskContractSchema = z
                 maxConcurrent: z.number().int().positive().max(RUNTIME_LIMITS.maxConcurrent).default(RUNTIME_LIMITS.maxConcurrent),
                 maxSteps: z.literal(RUNTIME_LIMITS.maxSteps).default(RUNTIME_LIMITS.maxSteps),
                 maxOutputBytes: z.number().int().positive().max(RUNTIME_LIMITS.maxOutputBytes).default(RUNTIME_LIMITS.maxOutputBytes),
+                maxCost: z.number().nonnegative().optional(),
+                maxTokens: z.number().int().nonnegative().optional(),
             })
             .prefault({}),
     })
@@ -79,6 +82,8 @@ export const TaskContractSchema = z
             ctx.addIssue({ code: 'custom', message: '읽기 전용 역할은 소유 파일을 가질 수 없습니다.' })
         if (task.agent === 'doc-pen' && task.ownedFiles.some((path) => !isDocPenWritable(path)))
             ctx.addIssue({ code: 'custom', message: 'doc-pen은 상태·합의·이력 이외의 docs 파일만 수정합니다.' })
+        if (task.isolation === 'worktree' && !isWriterAgent(task.agent))
+            ctx.addIssue({ code: 'custom', message: '읽기 전용 역할은 worktree 격리를 쓸 수 없습니다.' })
         if (task.dependsOn.includes(task.taskId)) ctx.addIssue({ code: 'custom', message: '자기 자신에게 의존할 수 없습니다.' })
     })
 

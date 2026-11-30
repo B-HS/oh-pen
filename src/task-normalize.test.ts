@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { TaskContractSchema } from './runtime-contract.ts'
-import { normalizeTaskContract, partitionRunnableChecks } from './task-normalize.ts'
+import { normalizeTaskContract, partitionOwnedPermissions, partitionRunnableChecks } from './task-normalize.ts'
 
 const DIRECTORY = '/work/project'
 const MODEL = 'anthropic/claude-sonnet-5-5#xhigh'
@@ -79,5 +79,16 @@ describe('위임 계약 정규화', () => {
         const { runnable, blocked } = partitionRunnableChecks([{ command: ['git', 'status'] }, { command: ['test', '-s', 'a'] }], permissions)
         expect(runnable).toEqual([{ command: ['git', 'status'] }])
         expect(blocked).toEqual([{ command: ['test', '-s', 'a'] }])
+    })
+
+    test('ownedFiles의 edit 거부·승인 요청을 미리 분류한다', () => {
+        const permissions = [
+            { action: 'edit', resource: '*', effect: 'ask' as const },
+            { action: 'edit', resource: 'private/**', effect: 'deny' as const },
+        ]
+        expect(partitionOwnedPermissions(['src/a.ts', 'private/key.ts'], permissions)).toEqual({
+            denied: ['private/key.ts'],
+            asked: ['src/a.ts'],
+        })
     })
 })

@@ -1,5 +1,14 @@
 import { describe, expect, test } from 'bun:test'
-import { appendHookFeedback, buildHookPayload, claudeToolName, hookDecision, matcherMatches, readHookRules, selectHookRules } from './hooks-config.ts'
+import {
+    appendHookFeedback,
+    buildHookPayload,
+    claudeToolName,
+    hookDecision,
+    matcherMatches,
+    parseHookOutput,
+    readHookRules,
+    selectHookRules,
+} from './hooks-config.ts'
 
 const SETTINGS = {
     hooks: {
@@ -16,7 +25,7 @@ const SETTINGS = {
 describe('Claude Code hook 설정 이식', () => {
     test('지원 이벤트만 읽고 timeout을 ms로 제한한다', () => {
         const rules = readHookRules(SETTINGS)
-        expect(rules.map((rule) => rule.command)).toEqual(['scan.sh', 'always.sh', 'lint.sh', 'stop.sh'])
+        expect(rules.map((rule) => rule.command)).toEqual(['scan.sh', 'always.sh', 'lint.sh', 'stop.sh', 'ignored.sh'])
         expect(rules[1]?.timeoutMs).toBe(2000)
         expect(readHookRules({ hooks: { PreToolUse: 'bad' } })).toEqual([])
         expect(readHookRules(undefined)).toEqual([])
@@ -59,6 +68,20 @@ describe('Claude Code hook 설정 이식', () => {
         })
     })
 
+    test('JSON 출력의 permissionDecision과 additionalContext를 해석한다', () => {
+        const deny = JSON.stringify({
+            hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: 'secret found', additionalContext: 'extra' },
+        })
+        expect(parseHookOutput(deny)).toMatchObject({ block: true, reason: 'secret found', additionalContext: 'extra' })
+        expect(hookDecision(0, deny, '', 'PreToolUse')).toMatchObject({ block: true, message: 'secret found', additionalContext: 'extra' })
+        expect(parseHookOutput('not json')).toMatchObject({ block: false })
+        expect(parseHookOutput(JSON.stringify({ decision: 'block', reason: 'keep going' }))).toMatchObject({ block: true, reason: 'keep going' })
+        expect(hookDecision(0, JSON.stringify({ decision: 'block', reason: 'keep going' }), '', 'Stop')).toMatchObject({
+            block: true,
+            message: 'keep going',
+        })
+    })
+
     test('Stop hook은 stop_hook_active를 페이로드에 포함한다', () => {
         const active = buildHookPayload({
             event: 'Stop',
@@ -94,8 +117,8 @@ describe('Claude Code hook 설정 이식', () => {
     })
 
     test('exit 2만 차단으로 판정하고 피드백을 결과에 덧붙인다', () => {
-        expect(hookDecision(2, 'secret')).toEqual({ block: true, message: 'secret' })
-        expect(hookDecision(1, 'warn').block).toBe(false)
+        expect(hookDecision(2, '', 'secret', 'PreToolUse')).toMatchObject({ block: true, message: 'secret' })
+        expect(hookDecision(1, '', 'warn', 'PostToolUse').block).toBe(false)
         expect(appendHookFeedback('ok', 'fix it')).toBe('ok\n\n[hook] fix it')
         expect(appendHookFeedback([{ type: 'text', text: 'a' }], 'fix')).toEqual([
             { type: 'text', text: 'a' },

@@ -35,6 +35,7 @@ export const TaskContractInputSchema = z.object({
     instructions: TextListInputSchema.optional(),
     steps: TextListInputSchema.optional(),
     checks: z.array(CheckInputSchema).optional(),
+    isolation: z.enum(['shared', 'worktree']).optional().describe('worktree requires a writer role and isolates the child in its own checkout.'),
     dependsOn: TextListInputSchema.optional(),
     evidenceKeys: TextListInputSchema.optional(),
     limits: z
@@ -43,6 +44,8 @@ export const TaskContractInputSchema = z.object({
             maxAttempts: z.number().int().positive().max(RUNTIME_LIMITS.maxAttempts).optional(),
             maxConcurrent: z.number().int().positive().max(RUNTIME_LIMITS.maxConcurrent).optional(),
             maxOutputBytes: z.number().int().positive().max(RUNTIME_LIMITS.maxOutputBytes).optional(),
+            maxCost: z.number().nonnegative().optional(),
+            maxTokens: z.number().int().nonnegative().optional(),
         })
         .optional(),
 })
@@ -150,6 +153,8 @@ export const normalizeTaskContract = (input: TaskContractInput, options: { direc
         toList(value)
             .map(normalizeTaskId)
             .filter((id) => id.length > 0 && id !== taskId)
+    const wantsWorktree = input.isolation === 'worktree'
+    if (wantsWorktree && !isWriterAgent(input.agent)) warnings.push(`${input.agent} 는 읽기 전용 역할이라 worktree 격리를 shared 로 낮췄습니다.`)
     const acceptanceCriteria = toList(input.acceptanceCriteria)
     if (acceptanceCriteria.length === 0) warnings.push('acceptanceCriteria가 없어 goal을 완료 조건으로 사용합니다.')
 
@@ -173,10 +178,16 @@ export const normalizeTaskContract = (input: TaskContractInput, options: { direc
             checks,
             dependsOn: idList(input.dependsOn),
             evidenceKeys: idList(input.evidenceKeys),
+            isolation: wantsWorktree && isWriterAgent(input.agent) ? 'worktree' : 'shared',
             limits: input.limits ?? {},
         },
     }
 }
+
+export const partitionOwnedPermissions = (ownedFiles: readonly string[], permissions: readonly Permission[]) => ({
+    denied: ownedFiles.filter((path) => resolvePermission([...permissions], 'edit', path) === 'deny'),
+    asked: ownedFiles.filter((path) => resolvePermission([...permissions], 'edit', path) === 'ask'),
+})
 
 /** Removes checks the delegated role is not permitted to run, so a role is never asked to prove what it cannot execute. */
 export const partitionRunnableChecks = <Check extends { command: readonly string[] }>(

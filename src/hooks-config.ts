@@ -6,7 +6,7 @@ const HookCommandSchema = z
 const HookMatcherSchema = z.object({ matcher: z.string().optional(), hooks: z.array(HookCommandSchema).default([]) }).passthrough()
 const SettingsSchema = z.object({ hooks: z.record(z.string(), z.array(HookMatcherSchema)).optional() }).passthrough()
 
-export const HOOK_EVENTS = ['PreToolUse', 'PostToolUse', 'Stop'] as const
+export const HOOK_EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Notification', 'Stop', 'SubagentStop'] as const
 export type HookEvent = (typeof HOOK_EVENTS)[number]
 
 export type HookRule = { event: HookEvent; matcher: string | undefined; command: string; timeoutMs: number }
@@ -69,6 +69,8 @@ export type HookPayloadInput = {
     output: unknown
     error: unknown
     stopHookActive?: boolean
+    prompt?: string
+    message?: string
 }
 
 /** Adds the snake_case aliases Claude Code hooks read, without dropping the original OpenCode fields. */
@@ -95,15 +97,67 @@ export const buildHookPayload = (payload: HookPayloadInput) => {
         ...(toolInput ? { tool_input: toolInput } : {}),
         ...(payload.output === undefined ? {} : { tool_response: payload.output }),
         ...(payload.error === undefined ? {} : { error: payload.error }),
-        ...(payload.event === 'Stop' ? { stop_hook_active: payload.stopHookActive ?? false } : {}),
+        ...(payload.prompt === undefined ? {} : { prompt: payload.prompt }),
+        ...(payload.message === undefined ? {} : { message: payload.message }),
+        ...(payload.event === 'Stop' || payload.event === 'SubagentStop' ? { stop_hook_active: payload.stopHookActive ?? false } : {}),
     }
 }
 
-/** Claude Code blocks on exit code 2 and shows stderr to the model; any other non-zero code is a non-blocking error. */
-export const hookDecision = (exitCode: number, stderr: string) => ({
-    block: exitCode === 2,
-    message: stderr.trim(),
-})
+const HookOutputSchema = z
+    .object({
+        continue: z.boolean().optional(),
+        systemMessage: z.string().optional(),
+        decision: z.enum(['block', 'approve']).optional(),
+        reason: z.string().optional(),
+        hookSpecificOutput: z
+            .object({
+                hookEventName: z.string().optional(),
+                additionalContext: z.string().optional(),
+                permissionDecision: z.enum(['allow', 'deny', 'ask']).optional(),
+                permissionDecisionReason: z.string().optional(),
+            })
+            .partial()
+            .optional(),
+    })
+    .partial()
+
+export type HookOutput = {
+    block: boolean
+    reason: string | undefined
+    additionalContext: string | undefined
+    systemMessage: string | undefined
+}
+
+export const parseHookOutput = (stdout: string): HookOutput => {
+    const empty = { block: false, reason: undefined, additionalContext: undefined, systemMessage: undefined }
+    const trimmed = stdout.trim()
+    if (!trimmed.startsWith('{')) return empty
+    try {
+        const parsed = HookOutputSchema.safeParse(JSON.parse(trimmed))
+        if (!parsed.success) return empty
+        const specific = parsed.data.hookSpecificOutput
+        return {
+            block: parsed.data.decision === 'block' || specific?.permissionDecision === 'deny',
+            reason: specific?.permissionDecisionReason ?? parsed.data.reason,
+            additionalContext: specific?.additionalContext,
+            systemMessage: parsed.data.systemMessage,
+        }
+    } catch {
+        return empty
+    }
+}
+
+/** Claude Code blocks on exit code 2 and shows stderr to the model; JSON output can also deny a call or add context. */
+export const hookDecision = (exitCode: number, stdout: string, stderr: string, event: HookEvent) => {
+    const output = parseHookOutput(stdout)
+    if (exitCode === 2)
+        return { block: true, message: stderr.trim() || output.reason || output.systemMessage || '', additionalContext: output.additionalContext }
+    if (event === 'PreToolUse' && output.block)
+        return { block: true, message: output.reason ?? 'PreToolUse hook denied this tool call.', additionalContext: output.additionalContext }
+    if (event !== 'PreToolUse' && output.block)
+        return { block: true, message: output.reason ?? `${event} hook blocked.`, additionalContext: output.additionalContext }
+    return { block: false, message: '', additionalContext: output.additionalContext }
+}
 
 export const appendHookFeedback = (content: string | ReadonlyArray<unknown> | undefined, message: string) => {
     const addition = `\n\n[hook] ${message}`
