@@ -1,6 +1,6 @@
 # OpenCode V2.4 native subagent tool · plugin API · 모델 지정 계약
 
-> 확인 일시: 2026-11-30 22:08 (KST, 이 문서 파일 mtime 기준. `date` 명령은 shell 권한 거부로 실행하지 못했다)
+> 확인 일시: 2026-12-01 (KST). 설치본 v2.4.3에서 플러그인 등록·verify·native child 호출을 확인했다
 > 대상 버전: OpenCode 2.4.x (설치본 v2.4.3), `@opencode/plugin` 2.4.3
 > 비교 기준: `@opencode/plugin` 2.0.15 (기존 `v2-agents.md`·`v2-install-surface.md` 는 v2.0.10~2.0.15 기준)
 > 근거 우선순위: 공식 문서 → 공식 저장소 소스(태그 `v2.4.3`) → 설치된 `node_modules/@opencode/plugin` 타입·JS
@@ -16,16 +16,16 @@ oh-pencode plugin(`src/opencode-plugin.ts`)이 의존하는 다음 계약이 Ope
 - agent markdown `model` 과 `subagent` tool `model` 파라미터가 받는 값의 범위(별칭 지원 여부).
 - `@opencode/plugin` 2.0.15 → 2.4.3 의 `tool.transform`, `session.hook`, `tool.hook`, `session.switchModel`, storage 변경.
 
-이 문서는 코드를 바꾸지 않는다. 8장의 권장 변경은 메인이 결정할 입력이다.
+이 문서는 확인한 계약과 현재 구현의 적용 결과를 기록한다.
 
 ## 2. 출처
 
 | 약칭 | URL | 용도 |
 | --- | --- | --- |
-| DOC-TOOLS | <https://opencode.ai/v2/docs/tools/> (Subagent 절) | 공식 tool 설명 |
-| DOC-AGENTS | <https://opencode.ai/v2/docs/agents/> (Modes, Options → Model) | agent mode·model 규칙 |
-| DOC-MODELS | <https://opencode.ai/v2/docs/models/> (Aliases, References, Variants, Caveats) | model selector 형식·별칭 |
-| DOC-SERVER | <https://opencode.ai/v2/docs/build/plugins/server> (Sessions, Hooks → Tools·Sessions, Storage) | plugin API |
+| DOC-TOOLS | <https://opencode.ai/docs/tools> (Subagent 절) | 공식 tool 설명 |
+| DOC-AGENTS | <https://opencode.ai/docs/agents> (Modes, Options → Model) | agent mode·model 규칙 |
+| DOC-MODELS | <https://opencode.ai/docs/models> (Aliases, References, Variants, Caveats) | model selector 형식·별칭 |
+| DOC-SERVER | <https://opencode.ai/docs/build/plugins/server> (Sessions, Hooks → Tools·Sessions, Storage) | plugin API |
 | DOC-API | <https://opencode.ai/docs/api> (`experimental.session.wait`) | `session.wait` 의미 (웹 검색 발췌로 확인) |
 | SRC-SUBAGENT | <https://raw.githubusercontent.com/anomalyco/opencode/v2.4.3/packages/core/src/tool/plugin/subagent.ts> | subagent tool 입력·실행·반환 |
 | SRC-TOOL | <https://raw.githubusercontent.com/anomalyco/opencode/v2.4.3/packages/core/src/tool.ts> | hook 호출 순서 |
@@ -121,7 +121,7 @@ Output = { sessionID: SessionSchema.ID, status: "running", output: string }
 
 - v2.0.15·v2.2.0 에서 foreground 가 길어지면 `result.type === "backgrounded"` 로 background 전환될 수 있다(SRC-OLD). 따라서 foreground 에서도 `execute.after` 가 항상 완료 후라고 보장되지는 않았다.
 - 정확히 어느 릴리스에서 `background` 가 사라졌는지는 v2.2.0 과 v2.3.0 사이로만 좁혔고 중간 태그는 확인하지 않았다.
-- v2.0.15 소스에 이미 `model` 파라미터가 있다. 기존 `v2-agents.md` §6 의 "subagent tool 자체에는 model 파라미터가 없다"는 공식 소스와 맞지 않는다(8장 6번 참고).
+- v2.0.15 소스에 이미 `model` 파라미터가 있다. 기존 `v2-agents.md` §6 의 "subagent tool 자체에는 model 파라미터가 없다"는 공식 소스와 맞지 않는다.
 
 ### 4.6 기타 제약
 
