@@ -75,7 +75,8 @@ export const formatTokens = (value: number) => {
 
 export const formatCost = (value: number) => (value < 0.01 ? `$${value.toFixed(4)}` : `$${value.toFixed(2)}`)
 
-export const formatUsage = (usage: SessionUsage) => {
+export const formatUsage = (usage: SessionUsage | undefined) => {
+    if (!usage) return ''
     const percent = usage.contextPercent === undefined ? '?' : `${usage.contextPercent.toFixed(0)}%`
     const limit = usage.contextLimit === undefined ? '' : `/${formatTokens(usage.contextLimit)}`
     return `ctx ${formatTokens(usage.contextUsed)}${limit} ${percent} · out ${formatTokens(usage.tokens.output)} · ${formatCost(usage.cost)}`

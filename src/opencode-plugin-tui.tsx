@@ -19,7 +19,7 @@ const useUsage = (sessionID: () => string | undefined) => {
     const context = usePlugin()
     return () => {
         const id = sessionID()
-        if (!id) return undefined
+        if (!id) return summarizeUsage([], undefined)
         const current = context.ui.model.current()
         const limit = current
             ? context.data.location.model
@@ -150,8 +150,8 @@ const UsageFooter = (props: { sessionID: string | undefined }) => {
     const context = usePlugin()
     const usage = useUsage(() => props.sessionID)
     return (
-        <Show when={usage() !== undefined && usage()!.messages > 0}>
-            <text fg={context.theme.text.muted}>{formatUsage(usage()!)}</text>
+        <Show when={usage().messages > 0}>
+            <text fg={context.theme.text.muted}>{formatUsage(usage())}</text>
         </Show>
     )
 }
@@ -161,7 +161,6 @@ const ContextPanel = (props: { sessionID: string }) => {
     const usage = useUsage(() => props.sessionID)
     const summary = () => {
         const value = usage()
-        if (!value) return undefined
         const limit = value.contextLimit
         const percent = value.contextPercent
         return {

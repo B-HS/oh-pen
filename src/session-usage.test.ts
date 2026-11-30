@@ -43,5 +43,6 @@ describe('세션 사용량 집계', () => {
         expect(formatUsage(summarizeUsage([assistant({ input: 100, output: 10, cache: { read: 0, write: 0 } }, 0)], 200))).toBe(
             'ctx 100/200 50% · out 10 · $0.0000',
         )
+        expect(formatUsage(undefined)).toBe('')
     })
 })
