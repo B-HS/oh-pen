@@ -103,12 +103,12 @@ export const homePage = () =>
 <section class="section" aria-labelledby="runtime-title">
   <div class="section-heading">
     <div><p class="section-kicker">Available in v0.4</p><h2 class="section-title" id="runtime-title">Keep delegated work accountable.</h2></div>
-    <p class="section-lead">The bundled runtime manages task-specific model sessions. Native child agents keep the same work contract, with results checked by pen.</p>
+    <p class="section-lead">Delegated work runs as native OpenCode child sessions in the background. Each child receives one work contract, and pen retrieves the checked result with pen_result.</p>
   </div>
   <div class="workflow-grid">
-    <article class="workflow-card"><span class="workflow-index">01</span><h3>Define the task</h3><p>Record ownership, context, the chosen model, completion criteria, and required checks before work begins.</p></article>
+    <article class="workflow-card"><span class="workflow-index">01</span><h3>Define the task</h3><p>Only a task ID, an agent, and a goal are required. Ownership, context, model, criteria, and checks are normalized with warnings before work begins.</p></article>
     <article class="workflow-card"><span class="workflow-index">02</span><h3>Bound the run</h3><p>Use explicit time, step, output, and attempt limits. Shared-checkout writes run one at a time.</p></article>
-    <article class="workflow-card"><span class="workflow-index">03</span><h3>Resume with evidence</h3><p>Cancel a session or resume its checkpoint only after the contract and project state are checked.</p></article>
+    <article class="workflow-card"><span class="workflow-index">03</span><h3>Resume with evidence</h3><p>Collect a background child's result with pen_result and correct an invalid one in the same session. Resume a checkpoint only after the contract and project state are checked.</p></article>
     <article class="workflow-card"><span class="workflow-index">04</span><h3>Review the result</h3><p>Check structured results, reuse valid research, and inspect observed usage without guessing missing costs.</p></article>
   </div>
   <div class="hero-actions"><a class="btn btn--secondary" href="docs/runtime.html">Create a task contract${icon("arrow-right")}</a><a class="btn btn--secondary" href="docs/architecture.html">Explore all eight agents${icon("arrow-right")}</a></div>
@@ -157,15 +157,15 @@ ${specialists
     <div>
       <span class="panel-icon">${icon("list")}</span>
       <h3>Per-role model assignment</h3>
-      <p>Choose GPT-6 Sol with Luna specialists, or Claude Opus 5.5 with Sonnet 5 specialists. Task-specific inheritance and direct models do not rewrite installed agent files.</p>
+      <p>Choose Sol with Luna specialists, or Claude Opus with Sonnet specialists. Profiles are version-free aliases that the installer resolves to the newest connected model. Task-specific inheritance and direct models do not rewrite installed agent files.</p>
       ${checkItems([
           "Codex: Sol xhigh for pen, Luna max for specialists",
-          "Claude: Opus 5.5 high for pen, Sonnet 5 xhigh for specialists",
-          "Primary-model inheritance via a per-run model flag",
+          "Claude: Opus high for pen and the reasoning-heavy roles, Sonnet xhigh for explore, doc, and verify",
+          "Primary-model inheritance or an alias such as opus or sonnet#xhigh per task",
           "Direct provider/model#variant input without config edits",
       ])}
-      <pre class="code-sample"><code>bun ~/.config/opencode/oh-pencode/runtime.js run docs/task.json</code></pre>
-      <p>Start with the <a href="docs/runtime.html">task contract example</a> and use the model you selected for this task.</p>
+      <pre class="code-sample"><code>pen_subagent({ contract: { taskId: "locate-auth", agent: "explore-pen", goal: "Find the auth entry points", model: "sonnet#xhigh" } })</code></pre>
+      <p>Start with the <a href="docs/runtime.html">task contract example</a>. Omit <code>model</code> to keep the installed role model.</p>
     </div>
     <div>
       <span class="panel-icon">${icon("doc")}</span>

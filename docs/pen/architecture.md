@@ -1,7 +1,7 @@
 # pen 에이전트 세트 설계
 
 > OpenCode V2 기준. `docs/opencode/v2-agents.md`의 agent·permission·model 계약을 전제로 한다.
-> 검증 환경: OpenCode v2.0.15.
+> native subagent·plugin 계약 기준: OpenCode 2.4 (`docs/opencode/v2-subagent-plugin.md`, v2.4.3 소스 근거).
 
 ## 1. 목표
 
@@ -37,40 +37,44 @@
 
 | 모드 | 동작 |
 | --- | --- |
-| `codex` | pen에 GPT-6 Sol xhigh, 나머지 역할에 GPT-6 Luna max를 설치한다 |
-| `claude` | pen에 Claude Opus 5.5 high, 나머지 역할에 Claude Sonnet 5 xhigh를 설치한다 |
+| `codex` | pen에 Sol xhigh, 나머지 역할에 Luna max를 설치한다 |
+| `claude` | pen·sub-pen·research-pen·security-pen·review-pen에 Opus high, explore-pen·doc-pen·verify-pen에 Sonnet xhigh를 설치한다 |
 | `inherit` | subagent의 `model:`을 생략해 primary 세션 모델을 상속한다 |
 | `custom` | 사용자가 agent별 `provider/model#variant`를 직접 입력한다 |
 
-사용자 지정 모델은 OpenCode에 연결된 provider/model이면 사용할 수 있다. installer는 참조 형식을 검증하지만 provider 연결과 실제 모델 존재 여부는 OpenCode 실행 시점에 판정된다. 사용할 수 없는 모델을 다른 모델로 자동 대체하지 않는다.
+사용자 지정 모델은 별칭(`opus`, `sonnet#xhigh`, `anthropic/opus#high`)이나 OpenCode에 연결된 정확한 `provider/model#variant`로 줄 수 있다. 설치 프로필은 버전 없는 별칭으로 정의하며, installer가 설치 시 `opencode models` 목록으로 연결된 최신 모델 ID로 해석해 agent 파일의 `model:`에 기록한다. 사용자가 수정하지 않은 `model:` 줄은 upgrade 때 다시 해석되어 새 모델로 갱신된다. 별칭이나 모델·variant를 해석하지 못하면 다른 모델로 자동 대체하지 않고 오류로 알린다.
+
+별칭은 연결된 chat 모델 중 이름이 맞는 후보에서 파생형(`-fast` 등)보다 기본형을 우선하고, 그중 숫자 버전이 가장 높은 모델로 해석한다. 정확한 모델 ID는 그대로 쓰고, provider를 생략한 별칭은 현재 세션의 provider를 우선한다. OpenCode 자체는 별칭을 지원하지 않으므로 이 해석은 installer와 plugin이 한다.
 
 ### 런타임 원칙
 
 - `pen`은 새 도구 사용 작업마다 workflow 사용 여부와 subagent 모델 방식을 함께 질문한다.
 - 기본 선택은 설치된 Codex 또는 Claude 역할 배정이며, 사용자는 pen 모델 상속 또는 역할별 직접 지정을 선택할 수 있다.
-- 설치 프로필 배정은 native `subagent` 도구를 사용한다. 이 도구에는 호출별 model 파라미터가 없다.
-- 현재 pen 모델 상속 또는 역할별 직접 지정은 bundled V2 plugin의 `pen_subagent`에 계약을 준비한 뒤 native `subagent`를 실행한다.
-- `pen_subagent`는 child를 직접 만들지 않는다. 같은 parent의 다음 native 입력을 검증하고, native 도구가 child를 만든 뒤 prompt admission hook에서 계약 모델을 해당 child session에 적용한다.
-- child는 실제 `parentID`를 가지므로 OpenCode의 subagent 탐색과 취소·foreground 결과 흐름을 그대로 사용한다. plugin은 child의 parent·agent·실제 assistant model·결과 JSON을 검증한다.
+- 모든 workflow 위임은 설치 프로필 유지 선택까지 포함해 bundled V2 plugin의 `pen_subagent`를 거친다. 설치 기본 배정을 유지하면 계약의 `model`을 생략한다.
+- `pen_subagent`는 child를 직접 만들지 않는다. 계약을 정규화·검증해 같은 parent의 다음 native 입력(`nextInput`)을 반환하며, 이 입력에는 정규화된 `model`(`provider/model#variant`)이 담긴다. `pen`은 이를 바꾸지 않고 native `subagent`에 전달한다.
+- OpenCode 2.4의 native `subagent`는 `model` 인자를 지원하며 새 child를 만들 때 이 값을 해당 child 하나에만 적용한다. plugin은 모델 전환 hook을 쓰지 않는다.
+- native `subagent`는 항상 background로 실행되어 즉시 `sessionID`와 `running`을 반환한다. `<background-result>`가 도착하면 `pen`이 `pen_result({ taskId })`로 `RUNNING`·`DONE`·`PARTIAL`·`BLOCKED`·`INVALID`·`FAILED` 중 하나를 회수한다. `INVALID`이면 같은 `sessionID`로 수정 지시를 보내고 다시 회수한다.
+- child는 실제 `parentID`를 가지므로 OpenCode의 subagent 탐색을 그대로 사용한다. plugin은 child의 parent·agent·실제 assistant model·결과 JSON을 `pen_result` 시점에 검증한다.
 - 호출별 선택으로 설치된 agent `.md`, root config, 프로젝트 agent·command 파일을 수정하지 않는다. 다음 작업의 설치 기본값은 그대로 유지한다.
-- 역할 ID와 계약 입력은 plugin 스키마에서 검증한다. 선택 모델을 사용할 수 없거나 native child 검증이 실패하면 설정을 바꿔 우회하지 않고 해당 호출을 실패시킨다.
+- 계약 필수 필드는 `taskId`·`agent`·`goal`이다. plugin은 느슨한 입력을 경고와 함께 정규화하고 비밀 파일만 오류로 처리한다. 선택 모델을 사용할 수 없거나 native 호출이 실패하면 설정을 바꿔 우회하지 않고 해당 호출을 실패시킨다.
 - 준비된 호출이 실패하면 native 입력을 직접 재사용하지 않고 `pen_subagent`로 다시 준비한다. plugin은 실패 후 무준비 재시도와 성공 입력 중복 사용을 차단한다.
-- primary 모델은 session에 저장된다. agent 파일의 `model:`은 선택된 primary session 모델을 바꾸지 않는다.
-- prompt admission hook은 child session만 전환하며 primary session 모델은 바꾸지 않는다. primary 변경은 installer 또는 사용자의 명시적인 설정 작업으로 처리한다.
+- primary 모델은 session에 저장된다. agent 파일의 `model:`은 선택된 primary session 모델을 바꾸지 않는다. native `model` 인자도 child에만 적용되며 primary 변경은 installer 또는 사용자의 명시적인 설정 작업으로 처리한다.
 
 ### Codex 기본값
 
-| 역할 | 기본값 |
+| 역할 | 별칭 |
 | --- | --- |
-| `pen` | `openai/gpt-6-sol#xhigh` |
-| 모든 specialist | `openai/gpt-6-luna#max` |
+| `pen` | `openai/sol#xhigh` |
+| 모든 specialist | `openai/luna#max` |
 
 ### Claude 기본값
 
-| 역할 | 기본값 |
+| 역할 | 별칭 |
 | --- | --- |
-| `pen` | `anthropic/claude-opus-5-5#high` |
-| 모든 specialist | `anthropic/claude-sonnet-5#xhigh` |
+| `pen`·`sub-pen`·`research-pen`·`security-pen`·`review-pen` | `anthropic/opus#high` |
+| `explore-pen`·`doc-pen`·`verify-pen` | `anthropic/sonnet#xhigh` |
+
+위 별칭은 installer가 설치 시 연결된 최신 모델 ID로 해석해 agent 파일에 기록한다. root `model`(pen 세션 모델)도 같은 방식으로 해석한다.
 
 ## 4. Goal·Todo·Claude Code 호환
 
@@ -161,6 +165,6 @@ Markdown body는 OpenCode V2에서 provider별 기본 system prompt를 대체한
 
 ## 10. 실행 계약·상태·재사용 (v0.4.0)
 
-공통 작업/결과 스키마, native child의 호출별 모델 적용·검증·재개와 호환 CLI의 상태·취소·근거 재사용은 [실행 도구 안내](runtime.md)를 따릅니다. native child는 같은 결과 계약과 메인 소유 PROCESS 기록을 사용합니다. 모델 선택과 시작 질문은 기존 동작을 유지합니다.
+공통 작업/결과 스키마, native child의 호출별 모델 적용·검증·재개와 호환 CLI의 상태·취소·근거 재사용은 [실행 도구 안내](runtime.md)를 따릅니다. native child는 같은 결과 계약과 메인 소유 PROCESS 기록을 사용합니다. 시작 질문의 모델 선택지는 설치된 Codex 기본 배정(Sol / Luna), 설치된 Claude 기본 배정(Opus / Sonnet), pen 모델 상속, 역할별 직접 지정(별칭 또는 `provider/model#variant`)입니다.
 
 제한 역할의 셸 허용은 공통 조회 명령과 역할별 테스트·타입·빌드·감사의 명시 목록으로 제한합니다. 자동 수정 플래그와 출력 리다이렉션을 거부하며 이 제한을 운영체제 sandbox로 설명하지 않습니다. 설치 verify는 실제 runtime 등록·hidden·모델·권한과 설치 파일 해시를 확인하고 누락을 실패로 처리합니다.

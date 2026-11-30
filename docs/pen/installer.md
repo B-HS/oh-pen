@@ -118,14 +118,14 @@ curl -fsSL https://b-hs.github.io/oh-pen/install.sh | bash
 
 ```text
 1) 에이전트 모델을 어떻게 할까요?
-   A. Codex 배정 (GPT-6 Sol xhigh / Luna max)  [기본]
-   B. Claude 배정 (Opus 5.5 high / Sonnet 5 xhigh)
+   A. Codex 배정 (Sol xhigh / Luna max)  [기본]
+   B. Claude 배정 (Opus high / Sonnet xhigh)
    C. 부모 모델 상속 (model 미지정)
    D. 직접 지정
 
-2) (D 선택 시) 에이전트별 모델을 입력하세요.
-   pen              : openai/gpt-6-sol#xhigh
-   sub-pen          : openai/gpt-6-luna#max
+2) (D 선택 시) 에이전트별 모델을 별칭 또는 provider/model#variant 로 입력하세요.
+   pen              : openai/sol#xhigh
+   sub-pen          : openai/luna#max
 
 3) build/plan 에이전트를 숨길까요?
    A. 숨김 (pen 단독 사용)  [기본]
@@ -142,8 +142,11 @@ curl -fsSL https://b-hs.github.io/oh-pen/install.sh | bash
 ```
 
 - 설치 시 인터뷰는 초기 Codex 또는 Claude 역할 배정을 정한다. 이후 `pen`은 새 도구 작업마다 workflow와 모델 방식을 함께 묻고, 설치 배정을 추천 기본값으로 제시한다 (architecture.md §3~4).
-- 설치 프로필은 추천 기본값일 뿐 강제가 아니다. `custom`을 선택하면 OpenCode에 연결한 임의의 `provider/model#variant`를 agent별로 입력할 수 있다.
-- 사용자가 작업에서 모델 상속이나 역할별 모델을 선택하면 `pen`은 bundled plugin으로 계약을 준비한 뒤 native `subagent` child에 해당 모델을 적용한다. 설치된 agent 파일은 변경하지 않으며 사용할 수 없는 모델을 다른 모델로 자동 대체하지 않는다.
+- 설치 프로필은 추천 기본값일 뿐 강제가 아니다. `custom`을 선택하면 별칭(`opus`, `sonnet#xhigh`)이나 OpenCode에 연결한 임의의 `provider/model#variant`를 agent별로 입력할 수 있다.
+- 프로필은 버전 없는 별칭이다. codex는 pen에 `openai/sol#xhigh`, 나머지 역할에 `openai/luna#max`이고, claude는 pen·sub-pen·research-pen·security-pen·review-pen에 `anthropic/opus#high`, explore-pen·doc-pen·verify-pen에 `anthropic/sonnet#xhigh`이다.
+- installer는 설치·upgrade·dry-run 때 `opencode models`로 연결된 모델 목록을 읽어 각 별칭(root model 포함)을 최신 연결 모델 ID로 해석하고, 해석된 값을 agent 파일의 `model:` 줄에 기록한다. 별칭은 파생형(`-fast` 등)보다 기본형을 우선하고 숫자 버전이 가장 높은 모델로 해석하며, 정확한 모델 ID는 그대로 쓴다. 목록을 가져오지 못하거나 모델·variant가 없으면 대체 모델 없이 설치를 중단하고 사용 가능한 값을 알린다.
+- 사용자가 수정하지 않은 `model:` 줄은 upgrade 때 같은 방식으로 다시 해석되어 최신 모델로 갱신된다. 사용자가 직접 바꾼 `model:` 줄은 §4 멱등성 규칙대로 보존한다.
+- 사용자가 작업에서 모델 상속이나 역할별 모델을 선택하면 `pen`은 bundled plugin의 `pen_subagent`로 계약을 준비하고, 반환된 `nextInput`(정규화된 `model` 포함)을 native `subagent`에 그대로 전달한다. 모델은 native 도구의 `model` 인자로 해당 child에만 적용된다. 설치된 agent 파일은 변경하지 않으며 사용할 수 없는 모델을 다른 모델로 자동 대체하지 않는다. 설치 기본 배정을 유지하는 경우에는 `model`을 생략한다.
 - `--no-interview`면 기본값은 Codex 프로필과 build/plan 숨김이다. 이전 설치가 관리한 root model은 새 프로필 값으로 올리고, 사용자가 별도로 바꾼 root model은 보존한다.
 
 ---
@@ -234,8 +237,9 @@ installer의 `verify` 단계에서 `opencode debug agents`를 JSON으로 파싱�
 
 ### 알려진 한계
 
-- `opencode debug agents`는 정적 agent 등록·권한·설치 모델을 확인한다. 호출별 child 모델 전환은 session 상태이므로 실제 native 실행의 child session과 assistant 메시지에서 별도로 확인한다.
-- installer의 verify는 plugin 파일의 manifest 등록과 SHA-256을 검사한다. plugin 활성화와 prompt admission hook의 모델 적용은 새 OpenCode session의 실제 child smoke test 경계다.
+- `opencode debug agents`는 정적 agent 등록·권한·설치 모델을 확인한다. 호출별 child 모델은 child session 생성 시 기록되는 session 상태이므로 실제 native 실행의 child session과 assistant 메시지에서 별도로 확인한다.
+- installer의 verify는 plugin 파일의 manifest 등록과 SHA-256을 검사한다. plugin 활성화, `pen_subagent`가 반환한 `model`의 native `subagent` 적용, background child의 `pen_result` 회수는 새 OpenCode session의 실제 child smoke test 경계다.
+- 별칭 해석은 설치 시점의 연결 상태를 따른다. 설치 뒤 연결된 모델이 바뀌면 upgrade로 다시 해석하며, 그 전까지 agent 파일에는 이전에 해석한 모델 ID가 남는다.
 
 ---
 
@@ -248,14 +252,17 @@ oh-pencode/
 ├── tsconfig.json
 ├── src/
 │   ├── cli.ts            CLI 진입점 (install/verify/upgrade/uninstall, 플래그 파싱)
-│   ├── opencode-plugin.ts native child 호출별 모델·결과 검증 plugin
+│   ├── opencode-plugin.ts pen_subagent·pen_result·pen_status 도구와 native subagent hook 등록
+│   ├── opencode-plugin-tasks.ts 계약 준비·native 호출 대조·결과 회수(pen_result)
 │   ├── opencode-plugin-native-subagent.ts native subagent 입력·metadata 계약
+│   ├── task-normalize.ts 느슨한 작업 계약의 정규화와 경고
+│   ├── model-alias.ts    버전 없는 모델 별칭을 연결된 최신 모델로 해석
 │   ├── interview.ts      대화형 질문 (@clack/prompts)
 │   ├── install.ts        파일 쓰기·병합·백업
 │   ├── uninstall.ts      manifest 기반 제거·config 되돌림
 │   ├── verify.ts         debug agents 파싱·단언
 │   ├── config.ts         opencode.jsonc 읽기·관리 키 적용·되돌림
-│   ├── models.ts         컨벤션 모델 배정, frontmatter model 줄 읽기·쓰기
+│   ├── models.ts         별칭 프로필(codex·claude), 연결 모델 목록 조회, frontmatter model 줄 읽기·쓰기
 │   ├── assets.ts         HTTP·로컬 asset 소스
 │   ├── fs.ts             해시·manifest·파일 목록 유틸
 │   └── paths.ts          전역 경로 해석

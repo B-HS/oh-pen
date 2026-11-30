@@ -2,6 +2,7 @@
 
 > Source of truth: <https://opencode.ai/v2/docs/agents/>
 > 검증 환경: OpenCode v2.0.10 (`opencode debug agents` 실측)
+> subagent tool·plugin 계약(`model` 인자, background 실행, hook 시점)은 OpenCode 2.4 기준 `docs/opencode/v2-subagent-plugin.md`를 따른다. 이 문서의 v2.0.x 실측 중 2.4와 다른 항목은 해당 위치에 표시했다.
 > V1 문서는 사용하지 않는다. V1과 V2는 필드 이름이 다르다.
 
 ---
@@ -35,7 +36,7 @@ V2 문서는 "새 agent 설정에 legacy top-level 필드(`temperature`, `top_p`
 | `all` | 양쪽 모두 |
 
 - 새 custom agent에서 `mode`를 생략하면 `primary`가 기본값이다.
-- subagent는 fresh context를 가진 child session에서 foreground/background로 실행된다.
+- subagent는 fresh context를 가진 child session에서 실행된다. 2.3 이상(검증 2.4.3)은 항상 background로 실행되어 호출 즉시 `sessionID`와 `status: "running"`을 반환하고, 부모는 child가 idle이 될 때 `<background-result kind="subagent">` 메시지를 받는다. 2.2 이하는 foreground가 기본이었고 `background` 입력으로 전환했다.
 - 부모의 `subagent` 권한이 어떤 agent를 띄울 수 있는지 통제하고, child는 자기 permission을 쓴다.
 - 기본 nesting depth는 1이다 (`experimental.subagent_depth`로 조정).
 
@@ -136,18 +137,20 @@ Review the current changes. List findings in severity order with file and line r
 - provider/model ID는 **대소문자 구분**.
 - root `model`은 variant를 보존하지 않는다. variant는 session·run·agent·command에서 지정한다.
 
-### subagent tool 자체에는 model 파라미터가 없다
+### subagent tool 입력과 model 파라미터 (2.4)
 
-`subagent` tool 입력은 **agent ID, description, prompt**, 선택적 `background`와 재개용 `sessionID`뿐이다. 직접적인 model 파라미터는 없다. native child는 처음 생성될 때 agent 정의의 `model`을 사용하고, 없으면 부모 모델을 상속한다.
+`subagent` tool 입력은 **`agent`, `description`, `prompt`**, 선택적 **`model`**과 재개용 `sessionID`다. `background` 입력은 2.3 이상에 없다(항상 background). `model`은 `providerID/modelID` 또는 `providerID/modelID#variant`이며 연결된 chat model이어야 하고, variant는 모델 catalog에 있어야 한다. 새 child의 모델은 `입력 model > agent 정의의 model > 부모 모델` 순으로 정해진다. `sessionID`로 기존 child를 이어갈 때 `model`을 주면 그 child의 모델을 전환한다. tool 설명은 모델에게 사용자가 명시적으로 요청하지 않으면 `model`을 설정하지 말라고 지시하므로, 이 프로젝트에서는 `pen_subagent`가 `nextInput.model`에 값을 담아 준다.
 
-v0.3은 이 제약을 OpenCode V2 plugin의 지원 API로 처리한다.
+OpenCode는 `latest`나 family 이름 같은 모델 별칭을 해석하지 않는다. selector는 정확한 `provider/model` 또는 `provider/model#variant`만 받는다. 이 프로젝트의 `opus`·`sonnet#xhigh` 같은 별칭은 installer와 `pen_subagent`가 연결된 모델 목록에서 최신 모델로 해석한 뒤 정확한 ID로 전달한다.
 
-- `pen_subagent`가 현재 parent session에 다음 native 호출의 검증된 계약을 예약한다.
-- native `subagent`가 실제 child session을 만들기 때문에 `parentID`와 built-in subagent UI가 유지된다.
-- child prompt admission hook이 모델 해석 전에 `session.switchModel`로 계약 모델을 해당 child에 적용한다.
-- tool before/after hook이 native 입력, child ID·parent·agent, 실제 assistant model, 결과 JSON을 검증한다.
+v0.4는 이 계약을 OpenCode V2 plugin의 지원 API로 처리한다.
 
-OpenCode v2.0.15 실측에서 `explore-pen`의 설치 모델은 `openai/gpt-5.6-luna#low`였지만, 계약 모델 `ollama-cloud/deepseek-v4.1-flash#max`로 child session과 assistant 메시지가 전환됐다. child의 `parentID`는 호출한 pen session이었고 설치된 agent `.md`와 root config는 바뀌지 않았다.
+- `pen_subagent`가 계약을 정규화·검증해 `nextInput`(정규화된 `model` 포함)을 반환하고, 현재 parent session에 다음 native 호출로 예약한다.
+- native `subagent`가 `nextInput`으로 실제 child session을 만들고 `model`을 해당 child에만 적용하므로 `parentID`와 built-in subagent UI가 유지된다. `session.switchModel`·child prompt hook은 쓰지 않는다.
+- tool before hook이 native 입력이 예약과 일치하는지 확인하고, after hook이 반환된 `sessionID`와 child의 `parentID`를 기록한다. `execute.after` 시점의 child는 아직 `running`이므로 결과 검증은 여기서 하지 않는다.
+- `pen_result({ taskId })`가 child context의 실제 assistant model·agent와 결과 JSON을 검증해 `RUNNING`·`DONE`·`PARTIAL`·`BLOCKED`·`INVALID`·`FAILED`를 반환한다. 자세한 근거와 한계는 `docs/opencode/v2-subagent-plugin.md`를 따른다.
+
+OpenCode v2.0.15 실측(이전 방식, prompt hook + `session.switchModel`)에서 `explore-pen`의 설치 모델은 `openai/gpt-5.6-luna#low`였지만, 계약 모델 `ollama-cloud/deepseek-v4.1-flash#max`로 child session과 assistant 메시지가 전환됐다. child의 `parentID`는 호출한 pen session이었고 설치된 agent `.md`와 root config는 바뀌지 않았다. 2.0.15 소스에도 이미 `subagent`의 `model` 입력이 있었다. 현재 방식(`model` 인자)의 실제 child 실행은 2.4 session에서 별도 smoke test가 필요하다.
 
 ### 런타임 모델 변경 — 검증 결과 (v2.0.10·v2.0.15)
 
@@ -155,7 +158,8 @@ OpenCode v2.0.15 실측에서 `explore-pen`의 설치 모델은 `openai/gpt-5.6-
 | --- | --- | --- | --- |
 | **subagent** | `agents/<id>.md`의 `model` 수정 | 반영됨 | **반영됨** (실측) |
 | **subagent** | plugin `ctx.agent.transform` + `reload()` | 반영됨 | **반영되지 않음** (실측) |
-| **subagent** | plugin child `prompt` hook + `session.switchModel` | session에 기록 | **반영됨** (v2.0.15 실측) |
+| **subagent** | native `subagent` tool `model` 인자 (2.4) | child 생성 시 기록 | 소스 근거(v2.4.3). 런타임 실측 전 |
+| **subagent** | plugin child `prompt` hook + `session.switchModel` | session에 기록 | **반영됨** (v2.0.15 실측, 현재 사용하지 않음) |
 | **primary** | `agents/<id>.md`의 `model` 수정 | 반영됨 | **반영되지 않음** (실측) |
 | **primary** | root `opencode.jsonc`의 `model` | 반영됨 | **반영됨** (세션 기본값) |
 
@@ -168,7 +172,7 @@ OpenCode v2.0.15 실측에서 `explore-pen`의 설치 모델은 `openai/gpt-5.6-
 
 **결론**:
 
-- **native child의 지속적 기본 모델**은 agent `.md`의 `model:` 편집으로 동작한다. 작업별 선택은 정적 agent transform이 아니라 child prompt admission hook에서 session model을 전환한다.
+- **native child의 지속적 기본 모델**은 agent `.md`의 `model:` 편집으로 동작한다. 작업별 선택은 정적 agent transform이 아니라 native `subagent`의 `model` 인자로 해당 child에만 적용한다(2.4).
 - **primary(pen) 자신의 모델**은 root `opencode.jsonc`의 `model`이 결정한다. agent 파일의 `model`은 primary 세션에 적용되지 않는다.
 - V2 문서의 "session stores its selected model separately. Selecting a primary agent by ID does not change that model"이 이 동작을 설명한다.
 
@@ -252,7 +256,7 @@ oh-pen의 제한 역할은 `shell "*" deny` 뒤에 `pwd`, 파일 목록·검색�
 
 ## 8. 에이전트 간 위임 (subagent tool)
 
-- `subagent` tool: `agentID` + `description` + 완전한 `prompt`. `background: true`면 즉시 반환 후 완료 시 부모에게 알린다.
+- `subagent` tool(2.4): `agent` + `description` + 완전한 `prompt`, 선택적 `model`·`sessionID`. 항상 background로 실행되어 즉시 `sessionID`와 `running`을 반환하고, child가 idle이 되면 부모가 `<background-result>` 메시지를 받는다. child의 최종 응답은 이 반환에 포함되지 않는다.
 - 반환된 `sessionID`로 같은 child 대화를 이어갈 수 있다.
 - `subagent` action으로 부모가 띄울 수 있는 agent를 통제한다.
 

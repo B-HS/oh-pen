@@ -18,7 +18,7 @@ oh-pencode installs `pen` as the single primary OpenCode V2 agent and hides the 
 | --- | --- |
 | Primary agent | `pen` |
 | Specialists | `sub-pen`, `research-pen`, `explore-pen`, `doc-pen`, `verify-pen`, `security-pen`, `review-pen` |
-| Models | Codex defaults, Claude defaults, primary inheritance, or any connected `provider/model#variant` |
+| Models | Codex defaults, Claude defaults, primary inheritance, or any connected alias (`opus`, `sonnet#xhigh`) or `provider/model#variant` |
 | Session status | `/goal`, durable Todo state, and live right-sidebar display |
 | Rules and commands | Claude Code `CLAUDE.md` and command directories linked into OpenCode V2 |
 | Delivery | Verify → selective staging → commit → normal push |
@@ -28,8 +28,9 @@ oh-pencode installs `pen` as the single primary OpenCode V2 agent and hides the 
 ## What's included in v0.4
 
 - **Eight agents with clear roles:** one primary, seven specialists, and a new read-only `review-pen` for correctness and regressions.
-- **Validated delegation:** explicit file ownership, completion criteria, required checks, and a shared DONE/PARTIAL/BLOCKED result format.
-- **Native child sessions with per-call models:** a V2 plugin stages the contract, applies the selected model before child prompt admission, and validates the native result without editing installed model settings.
+- **Validated delegation:** a forgiving contract (only `taskId`, `agent`, and `goal` are required) that the plugin normalizes with warnings, plus a shared DONE/PARTIAL/BLOCKED result format.
+- **Native background children with per-call models:** a V2 plugin stages the contract with `pen_subagent`, OpenCode 2.4's native `subagent` receives the selected model as its `model` argument, and `pen_result` retrieves and validates the result without editing installed model settings.
+- **Version-free model aliases:** installer profiles and per-task models use aliases such as `opus` and `sonnet#xhigh`, which resolve to the newest connected model.
 - **Reusable evidence:** research tied to source versions, file hashes, and expiry, with observed usage and completion metrics.
 - **Goal and Todo sidebar:** `/goal` records one durable session objective while `pen_status` keeps the right sidebar current after every transition.
 - **Claude Code compatibility:** the installer links global Claude rules and commands into the V2-native OpenCode paths instead of relying on a fallback that V2 does not implement.
@@ -90,7 +91,7 @@ Before a new tool-using task begins, `pen` asks once for both choices:
 1. Use the multi-agent workflow or let `pen` work directly.
 2. Keep the installed Codex or Claude role defaults, inherit the primary model, or assign connected models per role.
 
-The Codex profile uses GPT-6 Sol xhigh for `pen` and GPT-6 Luna max for every specialist. The Claude profile uses Claude Opus 5.5 high for `pen` and Claude Sonnet 5 xhigh for every specialist. After the answer, routine delivery proceeds without repeated approval prompts.
+The Codex profile uses Sol xhigh for `pen` and Luna max for every specialist. The Claude profile uses Opus high for `pen`, `sub-pen`, `research-pen`, `security-pen`, and `review-pen`, and Sonnet xhigh for `explore-pen`, `doc-pen`, and `verify-pen`. After the answer, routine delivery proceeds without repeated approval prompts.
 
 ```mermaid
 flowchart LR
@@ -130,14 +131,16 @@ Each specialist is intentionally narrower than `pen`. Subagents do not commit, p
 
 The installer supports four assignment modes for every role:
 
-- **Codex defaults:** `pen` uses `openai/gpt-6-sol#xhigh`; every specialist uses `openai/gpt-6-luna#max`.
-- **Claude defaults:** `pen` uses `anthropic/claude-opus-5-5#high`; every specialist uses `anthropic/claude-sonnet-5#xhigh`.
+- **Codex defaults:** `pen` uses `openai/sol#xhigh`; every specialist uses `openai/luna#max`.
+- **Claude defaults:** `pen`, `sub-pen`, `research-pen`, `security-pen`, and `review-pen` use `anthropic/opus#high`; `explore-pen`, `doc-pen`, and `verify-pen` use `anthropic/sonnet#xhigh`.
 - **Primary inheritance** uses the primary session model for a selected specialist.
-- **Direct assignment** accepts any OpenCode-connected `provider/model#variant` value supplied by the user.
+- **Direct assignment** accepts an alias such as `opus` or `sonnet#xhigh`, or any OpenCode-connected `provider/model#variant` value supplied by the user.
 
-Assignments are installation defaults, not a permanent restriction. At each new tool-using task, `pen` offers the installed Codex and Claude profiles, primary-model inheritance, and direct per-role assignment. Installed profiles call OpenCode's native `subagent` tool directly. For inheritance or direct assignment, `pen` stages a validated contract with `pen_subagent`, then passes its unchanged `nextInput` to the native `subagent` tool. The plugin switches only the child session model during prompt admission and verifies the child `parentID`, agent, actual assistant model, and result. An unavailable model is reported instead of silently substituted.
+The installer stores these profiles as version-free aliases. At install time it reads `opencode models` and writes the newest connected model ID into each agent file, so an upgrade picks up a newer connected model automatically unless you edited that `model:` line. An alias resolves to the highest-version connected model that matches, preferring base models over derived forms such as `-fast`; an exact model ID is used as written. An unknown model or variant is reported together with the available values instead of being substituted.
 
-If a staged native call fails, retry through `pen_subagent` again. Reusing the native input directly is rejected so a retry cannot fall back to the agent's installed default model.
+Assignments are installation defaults, not a permanent restriction. At each new tool-using task, `pen` offers the installed Codex and Claude profiles, primary-model inheritance, and direct per-role assignment. Every delegation goes through `pen_subagent`: `pen` passes a contract, receives the normalized `nextInput`, and hands it unchanged to OpenCode's native `subagent` tool. When the contract omits `model`, the child runs on the installed role model. Otherwise the resolved `provider/model#variant` travels in `nextInput` and is passed as the native tool's `model` argument, so it applies to that child only.
+
+If a staged native call fails, retry through `pen_subagent` again. Reusing the native input directly is rejected so a retry cannot fall back to the agent's installed default model. A `taskId` that already ran is rejected with a suggested `<id>-2`; only a call that failed before a child started can reuse its `taskId`.
 
 Installation defaults live on the `model:` line in `~/.config/opencode/agents/<id>.md`. Task-specific choices do not edit those files or the root config. The primary session model is stored separately; a `model:` field inside `agents/pen.md` does not change an active primary session.
 
@@ -158,7 +161,11 @@ The managed `/goal` command remains an OpenCode command beside those links. Nest
 
 ## Execution and recovery
 
-Version 0.4 installs a server and TUI plugin pair, a Bun compatibility runtime, `/goal`, and JSON schemas alongside the agents. Normal delegated work uses the plugin and the native child session. Prepare the same validated contract shown in the [runtime guide](docs/pen/runtime.md); `pen_subagent` returns the exact native input, and `subagent` creates or resumes the child.
+Version 0.4 installs a server and TUI plugin pair, a Bun compatibility runtime, `/goal`, and JSON schemas alongside the agents. Normal delegated work uses the plugin and the native child session. The plugin provides three tools: `pen_subagent`, `pen_result`, and `pen_status`.
+
+1. `pen` calls `pen_subagent` from Code Mode with the contract described in the [runtime guide](docs/pen/runtime.md). Only `taskId`, `agent`, and `goal` are required. Out-of-project, directory, and glob `readFiles` move to `references`, read-only roles' `ownedFiles` move to `readFiles`, and checks a role cannot run are dropped, each with a warning. Secret files are the only hard error.
+2. `pen` passes the returned `nextInput` unchanged to the native `subagent` tool. In OpenCode 2.4 this tool always runs in the background and returns `{ sessionID, status: "running" }` immediately.
+3. When the `<background-result>` message arrives, `pen` calls `pen_result({ taskId })`. It returns `RUNNING`, `DONE`, `PARTIAL`, `BLOCKED`, `INVALID`, or `FAILED`. For `INVALID`, `pen` sends a correction to the same `sessionID` and calls `pen_result` again.
 
 The compatibility runtime is still available for an explicitly separate CLI session or recovery workflow. Run these commands from that project's Git root.
 
