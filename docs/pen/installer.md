@@ -144,7 +144,7 @@ curl -fsSL https://b-hs.github.io/oh-pen/install.sh | bash
 - 설치 시 인터뷰는 초기 Codex 또는 Claude 역할 배정을 정한다. 이후 `pen`은 새 도구 작업마다 workflow와 모델 방식을 함께 묻고, 설치 배정을 추천 기본값으로 제시한다 (architecture.md §3~4).
 - 설치 프로필은 추천 기본값일 뿐 강제가 아니다. `custom`을 선택하면 별칭(`opus`, `sonnet#xhigh`)이나 OpenCode에 연결한 임의의 `provider/model#variant`를 agent별로 입력할 수 있다.
 - 프로필은 버전 없는 별칭이다. codex는 pen에 `openai/sol#xhigh`, 나머지 역할에 `openai/luna#max`이고, claude는 pen·sub-pen·research-pen·security-pen·review-pen에 `anthropic/opus#high`, explore-pen·doc-pen·verify-pen에 `anthropic/sonnet#xhigh`이다.
-- installer는 설치·upgrade·dry-run 때 `opencode models`로 연결된 모델 목록을 읽어 각 별칭(root model 포함)을 최신 연결 모델 ID로 해석하고, 해석된 값을 agent 파일의 `model:` 줄에 기록한다. 별칭은 파생형(`-fast` 등)보다 기본형을 우선하고 숫자 버전이 가장 높은 모델로 해석하며, 정확한 모델 ID는 그대로 쓴다. 목록을 가져오지 못하거나 모델·variant가 없으면 대체 모델 없이 설치를 중단하고 사용 가능한 값을 알린다.
+- installer는 설치·upgrade·dry-run 때 `opencode models`로 연결된 모델 목록을 읽어 각 별칭이 연결된 모델로 해석되는지 확인한다. agent 파일에는 `model:` 줄을 쓰지 않고 역할별 별칭을 manifest의 `modelAliases`에 지침으로 저장하며, plugin이 위임할 때마다 최신 연결 모델로 해석한다. OpenCode가 정확한 ID만 받는 root `model`(pen 세션 모델)만 설치 시점에 해석해 기록한다. 별칭은 파생형(`-fast` 등)보다 기본형을 우선하고 숫자 버전이 가장 높은 모델로 해석하며, 정확한 모델 ID는 그대로 쓴다. 목록을 가져오지 못하거나 모델·variant가 없으면 대체 모델 없이 설치를 중단하고 사용 가능한 값을 알린다.
 - 사용자가 수정하지 않은 `model:` 줄은 upgrade 때 같은 방식으로 다시 해석되어 최신 모델로 갱신된다. 사용자가 직접 바꾼 `model:` 줄은 §4 멱등성 규칙대로 보존한다.
 - 사용자가 작업에서 모델 상속이나 역할별 모델을 선택하면 `pen`은 bundled plugin의 `pen_subagent`로 계약을 준비하고, 반환된 `nextInput`(정규화된 `model` 포함)을 native `subagent`에 그대로 전달한다. 모델은 native 도구의 `model` 인자로 해당 child에만 적용된다. 설치된 agent 파일은 변경하지 않으며 사용할 수 없는 모델을 다른 모델로 자동 대체하지 않는다. 설치 기본 배정을 유지하는 경우에는 `model`을 생략한다.
 - `--no-interview`면 기본값은 Codex 프로필과 build/plan 숨김이다. 이전 설치가 관리한 root model은 새 프로필 값으로 올리고, 사용자가 별도로 바꾼 root model은 보존한다.
@@ -239,7 +239,7 @@ installer의 `verify` 단계에서 `opencode debug agents`를 JSON으로 파싱�
 
 - `opencode debug agents`는 정적 agent 등록·권한·설치 모델을 확인한다. 호출별 child 모델은 child session 생성 시 기록되는 session 상태이므로 실제 native 실행의 child session과 assistant 메시지에서 별도로 확인한다.
 - installer의 verify는 plugin 파일의 manifest 등록과 SHA-256을 검사한다. plugin 활성화, `pen_subagent`가 반환한 `model`의 native `subagent` 적용, background child의 `pen_result` 회수는 새 OpenCode session의 실제 child smoke test 경계다.
-- 별칭 해석은 설치 시점의 연결 상태를 따른다. 설치 뒤 연결된 모델이 바뀌면 upgrade로 다시 해석하며, 그 전까지 agent 파일에는 이전에 해석한 모델 ID가 남는다.
+- 전문 에이전트 별칭은 위임할 때마다 해석하므로 새 모델이 연결되면 재설치 없이 적용된다. root `model`만 설치 시점 값이 남으므로 upgrade로 다시 해석한다.
 
 ---
 

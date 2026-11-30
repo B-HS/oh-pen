@@ -45,7 +45,7 @@
 | D21 | Goal·Todo UI | **`/goal` + `pen_status` + TUI `sidebar.content`** | 세션 목표를 저장하고 최신 전체 Todo를 우측 sidebar에 표시 |
 | D22 | Claude Code 설정 | **global CLAUDE.md·commands를 V2 경로에 symlink하고 project AGENTS 탐색 비활성화** | V2에는 Claude fallback이 없으므로 공식 경로와 환경 변수를 사용 |
 | D23 | OpenCode 2.4 위임 경로 (2026-11-30) | **native `subagent`의 `model` 인자 + background 실행 + `pen_result` 회수** | 2.3부터 subagent가 background 전용이고 `model` 인자를 받음. D19의 prompt admission 전환을 대체 |
-| D24 | 모델 표기 (2026-11-30) | **프로필·프롬프트는 버전 없는 별칭(Sol·Luna·Opus·Sonnet), installer·plugin이 연결된 최신 모델로 해석** | llm-rules 결정 3(룰에는 이름만)과 사용자 지시. Claude는 pen·sub·research·security·review에 Opus high, explore·doc·verify에 Sonnet xhigh |
+| D24 | 모델 표기 (2026-11-30) | **프로필·프롬프트·agent 파일에 버전을 쓰지 않음. 역할별 별칭은 manifest `modelAliases` 지침으로 두고 plugin이 위임마다 최신 모델로 해석. root `model`만 OpenCode 제약으로 설치 시 해석** | llm-rules 결정 3(룰에는 이름만)과 사용자 지시. Claude는 pen·sub·research·security·review에 Opus high, explore·doc·verify에 Sonnet xhigh |
 | D25 | 위임 계약 입력 (2026-11-30) | **필수는 taskId·agent·goal, 나머지는 정규화하고 경고로 알림** | 외부·디렉터리 readFiles, 읽기 전용 ownedFiles, 누락 배열 때문에 반복 거부되던 문제 해소. 비밀 경로와 쓰기 역할의 외부 소유만 오류 |
 | D26 | llm-rules 위임 규칙과 관계 (2026-11-30) | **D17 시작 질문 유지, workflow A 선택을 사용자의 위임 요청으로 간주** | llm-rules 코어는 요청 시에만 위임하지만 프로젝트 합의가 우선한다 |
 

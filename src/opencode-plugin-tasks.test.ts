@@ -48,6 +48,7 @@ const createHarness = (messages: unknown[] = [], clock = { now: STARTED_AT }) =>
                 },
             ],
         }),
+        readModelAliases: async () => ({ 'explore-pen': 'opus#high' }),
         storage: { get: async (key) => store.get(key), set: async (key, value) => void store.set(key, value) },
         now: () => clock.now,
     })
@@ -77,10 +78,12 @@ describe('pen_subagent 작업 수명 주기', () => {
         controller.dispose()
     })
 
-    test('모델을 생략하면 설치된 역할 모델을 사용한다', async () => {
+    test('모델을 생략하면 설치 프로필의 역할 별칭을 실행 시점 최신 모델로 해석한다', async () => {
         const { controller } = createHarness()
         const prepared = await controller.prepare({ contract: { taskId: 'x', agent: 'explore-pen', goal: '조사' } }, PARENT)
-        expect(prepared.contract.model).toBe('anthropic/claude-sonnet-5-5#xhigh')
+        expect(prepared.contract.model).toBe('anthropic/claude-opus-5-5#high')
+        const fallback = await controller.prepare({ contract: { taskId: 'y', agent: 'review-pen', goal: '검토' } }, PARENT)
+        expect(fallback.contract.model).toBe('anthropic/claude-sonnet-5-5#xhigh')
         controller.dispose()
     })
 

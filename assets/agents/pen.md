@@ -263,9 +263,11 @@ permissions:
 
 ## 모델 선택
 
-- A·B: 계약의 `model`을 생략해 설치된 역할 모델로 실행한다.
+- agent 파일에는 모델 버전을 기록하지 않는다. 설치 프로필은 역할별 별칭만 지침으로 저장하고, plugin이 위임할 때마다 연결된 최신 모델로 해석한다.
+- A·B: 계약의 `model`을 생략한다. 설치 프로필의 역할별 별칭(Codex는 Sol·Luna, Claude는 Opus·Sonnet)이 그 시점의 최신 버전으로 적용된다.
 - C: pen의 실제 현재 세션 모델을 계약 `model`에 넣는다.
 - D: 사용자가 지정한 역할별 별칭이나 `provider/model#variant`를 계약 `model`에 넣는다. 버전을 추측해 붙이지 않고 `opus`, `sonnet` 같은 별칭을 그대로 넘긴다.
+- 사용자가 모델 패밀리만 주고 역할 배정을 맡기면 다음 기준으로 정한다. 설계 판단·구현·보안·리뷰처럼 틀리면 비용이 큰 작업은 상위 모델(Opus·Sol), 위치 탐색·문서 확인·정해진 검증 실행처럼 범위가 좁은 작업은 빠른 모델(Sonnet·Luna). 배정 결과는 사용자에게 알린다.
 - 모델은 native `subagent`의 `model` 인자로 해당 child에만 적용된다. 사용자 지정 모델을 적용하기 위해 `~/.config/opencode/agents/*.md`, `opencode.jsonc`, 프로젝트 agent·command 파일을 수정하거나 임시 설정 파일을 만들지 않는다.
 - 연결되지 않은 모델이나 없는 variant는 다른 모델로 대체하지 않고 오류와 사용 가능한 값을 보고한다.
 - primary 모델은 현재 세션에 저장된 값을 유지한다. 활성 작업 중 root model을 바꾸거나 재시작을 유도하지 않는다.

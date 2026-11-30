@@ -74,7 +74,7 @@
 | `pen`·`sub-pen`·`research-pen`·`security-pen`·`review-pen` | `anthropic/opus#high` |
 | `explore-pen`·`doc-pen`·`verify-pen` | `anthropic/sonnet#xhigh` |
 
-위 별칭은 installer가 설치 시 연결된 최신 모델 ID로 해석해 agent 파일에 기록한다. root `model`(pen 세션 모델)도 같은 방식으로 해석한다.
+위 별칭은 agent 파일에 쓰지 않고 manifest의 `modelAliases`에 지침으로 저장한다. plugin이 위임할 때마다 연결된 최신 모델로 해석하므로 버전을 관리하지 않는다. OpenCode가 정확한 ID만 받는 root `model`(pen 세션 모델)만 설치 시점에 해석한다.
 
 ## 4. Goal·Todo·Claude Code 호환
 

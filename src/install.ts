@@ -66,8 +66,6 @@ const targetPathFor = (root: string, assetPath: string) => {
   return target
 }
 
-const agentIdFor = (assetPath: string) => (assetPath.split("/").at(-1) ?? "").replace(/\.md$/, "")
-
 const isBuiltinAsset = (assetPath: string) => assetPath.split("/").includes("builtin")
 
 const backupFile = async (source: string, backupRoot: string, root: string) => {
@@ -127,7 +125,7 @@ export const install = async (options: InstallOptions): Promise<InstallResult> =
       result.wrote.push(`${configurationPath} model=${options.answers.rootModel} (dry-run)`)
     }
     for (const [agent, model] of Object.entries(options.answers.models)) {
-      result.wrote.push(`agents/${agent}.md ← model: ${model} (dry-run)`)
+      result.wrote.push(`${agent} 기본 모델 지침: ${model} (agent 파일에는 쓰지 않음, dry-run)`)
     }
     const compatibility = await installClaudeCompatibility({
       configRoot: root,
@@ -178,7 +176,6 @@ export const install = async (options: InstallOptions): Promise<InstallResult> =
       continue
     }
 
-    const agentId = agentIdFor(assetPath)
     const target = targetPathFor(root, assetPath)
     const assetContent = contents.get(assetPath)
     if (assetContent === undefined) throw new Error("에셋 내용을 찾을 수 없습니다.")
@@ -206,8 +203,7 @@ export const install = async (options: InstallOptions): Promise<InstallResult> =
       }
     }
 
-    const model = shouldPreserveModel ? preservedModel : options.answers.models[agentId]
-    const content = isAgent && model ? writeModelLine(assetContent, model) : assetContent
+    const content = isAgent && shouldPreserveModel && preservedModel ? writeModelLine(assetContent, preservedModel) : assetContent
     await mkdir(dirname(target), { recursive: true })
     await Bun.write(target, content)
     files.push({ path: installedPath, sha256: sha256(content), originSha256: sha256(assetContent) })
@@ -266,6 +262,7 @@ export const install = async (options: InstallOptions): Promise<InstallResult> =
     version: options.version,
     installedAt: new Date().toISOString(),
     models: installedModels,
+    modelAliases: options.answers.models,
     files,
     links: compatibility.links,
     ...(hasClaudeRule

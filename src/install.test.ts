@@ -64,7 +64,9 @@ describe('실행 도구 설치', () => {
         const manifest = await readManifest(join(options.root, 'oh-pencode/manifest.json'))
         expect(manifest?.files.map((file) => file.path)).toContain(RUNTIME_ASSET)
         expect(manifest?.files.map((file) => file.path)).toContain(PLUGIN_ASSET)
-        expect(manifest?.models).toEqual({ 'review-pen': 'provider/model' })
+        expect(manifest?.models).toEqual({})
+        expect(manifest?.modelAliases).toEqual({ 'review-pen': 'provider/model' })
+        expect(await Bun.file(join(options.root, 'agents/review-pen.md')).text()).not.toContain('model:')
     })
     test('업그레이드 시 사용자 모델과 수정한 runtime을 보존한다', async () => {
         const options = await fixture()

@@ -5,7 +5,7 @@ import { readConfig, readDefaultAgent, readRootModel } from "./config.ts"
 import { exists } from "./fs.ts"
 import { install } from "./install.ts"
 import { runInterview, type InstallAnswers } from "./interview.ts"
-import { conventionModels, listConnectedModels, modelProfiles, resolveAgentModels, type ModelMode } from "./models.ts"
+import { conventionModels, listConnectedModels, modelProfiles, type ModelMode } from "./models.ts"
 import { resolveModelAlias } from "./model-alias.ts"
 import { configFile } from "./paths.ts"
 import { uninstall } from "./uninstall.ts"
@@ -146,9 +146,9 @@ const resolveAnswerModels = async (answers: InstallAnswers): Promise<InstallAnsw
   const keepsRootModel = !answers.rootModel || answers.rootModel === answers.currentRootModel
   if (Object.keys(answers.models).length === 0 && keepsRootModel) return answers
   const candidates = await listConnectedModels()
+  for (const model of Object.values(answers.models)) resolveModelAlias(model, candidates)
   return {
     ...answers,
-    models: resolveAgentModels(answers.models, candidates),
     rootModel: keepsRootModel || !answers.rootModel ? answers.rootModel : resolveModelAlias(answers.rootModel, candidates),
   }
 }

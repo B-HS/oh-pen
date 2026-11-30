@@ -1,4 +1,6 @@
 import { Plugin } from '@opencode/plugin'
+import { readManifest } from './fs.ts'
+import { manifestFile } from './paths.ts'
 import { SessionIdSchema } from './runtime-contract.ts'
 import { PenStatusInputSchema } from './opencode-plugin-status.ts'
 import { PluginResultInputSchema, PluginTaskInputSchema, createTaskController } from './opencode-plugin-tasks.ts'
@@ -22,6 +24,7 @@ export default Plugin.define({
             getSession: (sessionID) => context.session.get({ sessionID }),
             getSessionMessages: (sessionID) => context.session.context({ sessionID }),
             listModels: () => context.model.list({ types: ['chat'] }),
+            readModelAliases: async () => (await readManifest(manifestFile()))?.modelAliases ?? {},
             storage: context.storage,
         })
         const toolRegistration = await context.tool.transform((editor) => {

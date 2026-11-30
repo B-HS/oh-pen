@@ -75,6 +75,7 @@ export type TaskControllerDeps = {
     getSession: (sessionID: string) => Promise<unknown>
     getSessionMessages: (sessionID: string) => Promise<unknown>
     listModels: () => Promise<unknown>
+    readModelAliases?: () => Promise<Record<string, string>>
     storage: { get: (key: string) => Promise<unknown>; set: (key: string, value: string) => Promise<void> }
     now?: () => number
 }
@@ -147,9 +148,10 @@ export const createTaskController = (deps: TaskControllerDeps) => {
         else pending.set(item.parentSessionId, rest)
     }
 
-    const resolveTaskModel = async (requested: string | undefined, agentModel: unknown, parentModel: unknown) => {
+    const resolveTaskModel = async (agentID: string, requested: string | undefined, agentModel: unknown, parentModel: unknown) => {
         const parent = ModelRefObjectSchema.safeParse(parentModel)
-        if (requested) return resolveModelAlias(requested, toCandidates(await deps.listModels()), { preferredProviderID: parent.data?.providerID })
+        const alias = requested ?? (await deps.readModelAliases?.())?.[agentID]
+        if (alias) return resolveModelAlias(alias, toCandidates(await deps.listModels()), { preferredProviderID: parent.data?.providerID })
         const installed = ModelRefObjectSchema.safeParse(agentModel)
         if (installed.success) return formatModelRef(installed.data)
         if (parent.success) return formatModelRef(parent.data)
@@ -169,7 +171,7 @@ export const createTaskController = (deps: TaskControllerDeps) => {
             throw new Error(`설치된 ${input.agent} 역할이 subagent 계약과 다릅니다. \`oh-pencode verify\` 로 설치 상태를 확인하세요.`)
         if (permissionProbes(input.agent).some((probe) => resolvePermission(agent.permissions, probe.action, probe.resource) !== probe.expected))
             throw new Error(`설치된 ${input.agent} 의 권한 계약이 맞지 않습니다. \`oh-pencode verify\` 로 확인하세요.`)
-        const model = await resolveTaskModel(input.model, agent.model, parent.model)
+        const model = await resolveTaskModel(input.agent, input.model, agent.model, parent.model)
         const directory = parent.location?.directory
         const normalized = normalizeTaskContract(input, { directory, model })
         if (normalized.errors.length > 0)

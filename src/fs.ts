@@ -6,6 +6,7 @@ import { ModelRefSchema } from "./agent-contract.ts"
 
 export const ManifestSchema = z.object({
   version: z.string(), installedAt: z.string(), models: z.record(z.string(), ModelRefSchema),
+  modelAliases: z.record(z.string(), z.string().min(1)).default({}),
   files: z.array(z.object({ path: z.string(), sha256: z.string(), originSha256: z.string() })),
   config: z.object({ defaultAgent: z.string().optional(), rootModel: z.string().optional() }),
   links: z.array(z.object({ path: z.string(), target: z.string() })).optional(),

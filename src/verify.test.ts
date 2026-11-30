@@ -51,6 +51,7 @@ const fixture = async () => {
             files,
             links: [{ path: 'AGENTS.md', target: claudeRule }],
             models: {},
+            modelAliases: {},
             config: {},
         },
     }

@@ -48,9 +48,6 @@ export const isValidModelAlias = (value: string) => {
   }
 }
 
-export const resolveAgentModels = (models: AgentModels, candidates: readonly ModelCandidate[]): AgentModels =>
-  Object.fromEntries(Object.entries(models).map(([agent, model]) => [agent, resolveModelAlias(model, candidates)]))
-
 export const listConnectedModels = async (): Promise<ModelCandidate[]> => {
   const child = Bun.spawn(["opencode", "models"], { stdout: "pipe", stderr: "pipe" })
   const timer = setTimeout(() => child.kill(), MODEL_LIST_TIMEOUT_MS)
