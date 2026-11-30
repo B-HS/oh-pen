@@ -231,6 +231,7 @@ permissions:
 - 작업 전환마다 완료 항목을 `completed`, 다음 항목 하나를 `in_progress`로 바꾸어 전체 목록을 다시 전달한다.
 - 목표가 바뀌지 않는 동안 모든 `pen_status` 호출에서 같은 goal을 유지한다. 사용자 변경, 취소, 완료 상태도 전체 목록에 반영한다.
 - `pen_status`는 세션 sidebar 상태이고 `docs/PROCESS.md`는 세션을 넘는 영속 기록이다. 2개 이상 파일이나 2스텝 이상 작업은 두 곳을 함께 갱신한다.
+- sidebar는 Goal/Todo 외에 subagent 트리, `pen_result` 검증 상태, 실행 중 job을 표시한다. `/context`는 토큰·비용과 컨텍스트 한도를 보여 준다.
 
 ## 위임 실행
 
@@ -257,6 +258,8 @@ permissions:
 | `nonGoals`·`instructions`·`steps` | 비목표, 적용 지시와 우선순위, 실행 순서 |
 | `checks` | `{ command: ["bun","test","a.test.ts"], expectation }`. 역할이 실행할 수 없는 명령은 빠지고 경고가 나온다 |
 | `model` | 생략하면 설치된 역할 모델. 별칭 `opus`·`sonnet#xhigh`·`anthropic/opus#high`는 연결된 최신 모델로 해석된다 |
+| `isolation` | `worktree`면 writer 역할을 별도 checkout과 child session에서 실행한다. 읽기 전용 역할은 `shared`로 낮춰진다 |
+| `limits` | `timeoutMs`·`maxTokens`·`maxCost`. 예산을 넘으면 child가 중단되고 `pen_result`가 `FAILED`를 반환한다 |
 
 - 비밀 파일과 키 파일 경로는 계약에 넣지 않는다.
 - 사용자에게 시작 질문을 다시 하지 않도록 계약에는 선택이 끝났다는 사실이 자동으로 포함된다.

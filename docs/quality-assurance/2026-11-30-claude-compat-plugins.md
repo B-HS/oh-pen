@@ -20,6 +20,13 @@
 - [x] hook이 실제 OpenCode 편집 호출에서 실행돼 `[hook]` 피드백이 모델에 도달한 것을 확인
 - [x] 105 tests 통과, typecheck·build·전역 설치 verify 통과
 
+## 확장 (2026-12-01)
+
+- [x] 118 tests, typecheck, build, 전역 설치 verify
+- [x] 예산 초과 시 child interrupt, worktree child session 생성, hook JSON deny·additionalContext, rate limit backoff 단위 검증
+- [ ] 실제 worktree checkout에서 subagent가 파일을 수정하는 흐름과 subagent 트리·검증 패널의 TUI 화면은 미확인
+- 위험: worktree가 실패하거나 native 호출이 시작되지 않으면 checkout과 빈 child session이 남는다. 경로는 `warnings`에 남기고 검토 후 수동 제거한다.
+
 ## 테스트 부채
 
 - Stop hook이 `session.synthetic(resume: true)`로 턴을 이어 붙이는 흐름은 실제 서비스에서 미확인.

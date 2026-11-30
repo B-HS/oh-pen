@@ -49,6 +49,7 @@
 | D25 | 위임 계약 입력 (2026-11-30) | **필수는 taskId·agent·goal, 나머지는 정규화하고 경고로 알림** | 외부·디렉터리 readFiles, 읽기 전용 ownedFiles, 누락 배열 때문에 반복 거부되던 문제 해소. 비밀 경로와 쓰기 역할의 외부 소유만 오류 |
 | D26 | llm-rules 위임 규칙과 관계 (2026-11-30) | **D17 시작 질문 유지, workflow A 선택을 사용자의 위임 요청으로 간주** | llm-rules 코어는 요청 시에만 위임하지만 프로젝트 합의가 우선한다 |
 | D27 | Claude Code hook 이식 (2026-11-30) | **`~/.claude/settings.json`의 PreToolUse·PostToolUse·Stop을 같은 payload로 실행** | 기존 시크릿 스캔·lint 피드백·Stop 가드를 그대로 재사용. exit 2만 차단/계속, 나머지는 경고. `PEN_DISABLE_CLAUDE_HOOKS=1`로 해제 |
+| D30 | 위임 예산·격리·hook 확장 (2026-12-01) | **`maxTokens`·`maxCost` 초과 시 child 중단, `isolation: worktree`, hook 7종과 JSON 출력, rate limit backoff** | OpenCode 2.4 `session.create(location)`·`worktree.create`·`retry` hook으로 구현 |
 | D29 | 리뷰 후속 수정 (2026-12-01) | **Stop hook 반복 제한·`stop_hook_active`, hook 예외 격리, 초과 시 child 중단, exit 2만 피드백** | adapter가 after/session hook 예외를 defect로 올리는 것을 확인하고 차단 |
 | D28 | Claude TUI 기능 이식 (2026-11-30) | **완료 알림, `/context` 사용량, Background 작업 패널 추가** | focus 중에는 알림 생략, sidebar·panel과 prompt footer는 TUI slot으로 구현 |
 

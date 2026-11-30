@@ -1,5 +1,15 @@
 # PROCESS
 
+## 작업: 예산·worktree 격리·hook 확장·시각화 (2026-12-01)
+
+- [x] a. 위임 예산(`maxTokens`, `maxCost`)과 초과 시 child 중단
+- [x] b. `isolation: "worktree"` — checkout 생성, 같은 위치 child session 생성, native `sessionID` 전달
+- [x] c. ownedFiles의 edit deny 사전 검증
+- [x] d. hook 7종(SessionStart·UserPromptSubmit·Notification·SubagentStop 포함)과 JSON 출력(`permissionDecision`, `additionalContext`, `decision: block`)
+- [x] e. rate limit backoff(`retry` hook, 최대 5회·30초 상한)
+- [x] f. sidebar subagent 트리와 `pen_result` 검증 상태 패널
+- [x] g. 테스트·타입검사·빌드·전역 설치 verify, 기록·커밋
+
 ## 작업: 리뷰 지적 8건 수정 (2026-12-01)
 
 - [x] a. Stop hook 무한 반복 차단 — `stop_hook_active` 페이로드, 세션당 연속 계속 2회 제한, 훅 미차단 시 카운터 초기화
