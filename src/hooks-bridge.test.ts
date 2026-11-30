@@ -34,7 +34,7 @@ describe('Claude hook bridge', () => {
         )
     })
 
-    test('PostToolUse 일반 실패는 피드백으로만 남기고 Stop hook은 별도로 실행한다', async () => {
+    test('exit 2가 아닌 실패는 모델에 보내지 않고 Stop hook은 stop_hook_active를 전달한다', async () => {
         await withSettings(
             {
                 hooks: {
@@ -45,9 +45,8 @@ describe('Claude hook bridge', () => {
             async (file) => {
                 const bridge = createClaudeHookBridge({ files: [file] })
                 const post = await bridge.postTool({ sessionID: 'ses_1', directory: undefined, tool: 'edit', input: {}, output: { ok: true } })
-                expect(post.blocked).toBe(false)
-                expect(post.feedback).toContain('format failed')
-                const stop = await bridge.stop({ sessionID: 'ses_1', directory: undefined })
+                expect(post).toEqual({ blocked: false, message: '', feedback: '' })
+                const stop = await bridge.stop({ sessionID: 'ses_1', directory: undefined, stopHookActive: true })
                 expect(stop).toMatchObject({ blocked: true, message: 'keep going' })
             },
         )

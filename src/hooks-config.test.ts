@@ -59,6 +59,40 @@ describe('Claude Code hook 설정 이식', () => {
         })
     })
 
+    test('Stop hook은 stop_hook_active를 페이로드에 포함한다', () => {
+        const active = buildHookPayload({
+            event: 'Stop',
+            sessionID: 'ses_1',
+            directory: undefined,
+            tool: undefined,
+            input: undefined,
+            output: undefined,
+            error: undefined,
+            stopHookActive: true,
+        })
+        expect(active.stop_hook_active).toBe(true)
+        const inactive = buildHookPayload({
+            event: 'Stop',
+            sessionID: 'ses_1',
+            directory: undefined,
+            tool: undefined,
+            input: undefined,
+            output: undefined,
+            error: undefined,
+        })
+        expect(inactive.stop_hook_active).toBe(false)
+        const pre = buildHookPayload({
+            event: 'PreToolUse',
+            sessionID: 'ses_1',
+            directory: undefined,
+            tool: 'edit',
+            input: {},
+            output: undefined,
+            error: undefined,
+        })
+        expect('stop_hook_active' in pre).toBe(false)
+    })
+
     test('exit 2만 차단으로 판정하고 피드백을 결과에 덧붙인다', () => {
         expect(hookDecision(2, 'secret')).toEqual({ block: true, message: 'secret' })
         expect(hookDecision(1, 'warn').block).toBe(false)

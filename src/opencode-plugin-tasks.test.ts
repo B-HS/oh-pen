@@ -23,6 +23,7 @@ const assistant = (text: string, model = { providerID: 'anthropic', id: 'claude-
 
 const createHarness = (messages: unknown[] = [], clock = { now: STARTED_AT }) => {
     const store = new Map<string, unknown>()
+    const interrupted: string[] = []
     const controller = createTaskController({
         getAgent: agentData,
         getSession: async (sessionID) =>
@@ -49,10 +50,11 @@ const createHarness = (messages: unknown[] = [], clock = { now: STARTED_AT }) =>
             ],
         }),
         readModelAliases: async () => ({ 'explore-pen': 'opus#high' }),
+        interruptSession: async (sessionID) => void interrupted.push(sessionID),
         storage: { get: async (key) => store.get(key), set: async (key, value) => void store.set(key, value) },
         now: () => clock.now,
     })
-    return { controller, store }
+    return { controller, store, interrupted }
 }
 
 const INPUT = {
@@ -177,14 +179,15 @@ describe('pen_subagent 작업 수명 주기', () => {
         expect((await controller.collect({ taskId: 'find-auth' }, PARENT)).status).toBe('BLOCKED')
     })
 
-    test('끝나지 않는 child는 계약 시간 한도 뒤 FAILED가 된다', async () => {
+    test('끝나지 않는 child는 계약 시간 한도 뒤 중단되고 FAILED가 된다', async () => {
         const clock = { now: STARTED_AT }
-        const { controller } = createHarness([], clock)
+        const { controller, interrupted } = createHarness([], clock)
         const { expected, contract } = await controller.prepare(INPUT, PARENT)
         await controller.afterNativeCall(PARENT, expected, { status: 'completed', metadata: { sessionID: CHILD } })
         expect((await controller.collect({ taskId: 'find-auth' }, PARENT)).status).toBe('RUNNING')
         clock.now = STARTED_AT + contract.limits.timeoutMs + 1
         expect(await controller.collect({ taskId: 'find-auth' }, PARENT)).toMatchObject({ status: 'FAILED', childSessionId: CHILD })
+        expect(interrupted).toEqual([CHILD])
     })
 
     test('다른 작업이 실패해도 기존 child 후속 지시는 막지 않는다', async () => {

@@ -76,6 +76,7 @@ export type TaskControllerDeps = {
     getSessionMessages: (sessionID: string) => Promise<unknown>
     listModels: () => Promise<unknown>
     readModelAliases?: () => Promise<Record<string, string>>
+    interruptSession?: (sessionID: string) => Promise<unknown>
     storage: { get: (key: string) => Promise<unknown>; set: (key: string, value: string) => Promise<void> }
     now?: () => number
 }
@@ -296,6 +297,11 @@ export const createTaskController = (deps: TaskControllerDeps) => {
         const messages = await deps.getSessionMessages(stored.childSessionId)
         if (!isSessionSettled(messages, stored.startedAt)) {
             if (now() - stored.startedAt <= contract.limits.timeoutMs) return view({ ...stored, status: 'RUNNING' })
+            if (deps.interruptSession) {
+                try {
+                    await deps.interruptSession(stored.childSessionId)
+                } catch {}
+            }
             const timedOut: StoredTask = {
                 ...stored,
                 status: 'FAILED',

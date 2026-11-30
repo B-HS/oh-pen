@@ -8,6 +8,7 @@ import { PEN_STATUS_METADATA_KEY, PenStatusInputSchema } from './opencode-plugin
 import { PluginResultInputSchema, PluginTaskInputSchema, createTaskController } from './opencode-plugin-tasks.ts'
 
 const statusStorageKey = (sessionId: string) => `pen-status:${sessionId}`
+const MAX_STOP_CONTINUATIONS = 2
 
 const NEXT_STEP_INSTRUCTION =
     'Leave Code Mode, then call the provider-exposed native subagent tool once with nextInput exactly as returned (it is not in the Code Mode catalog). The child runs in the background; continue non-overlapping work or end the turn. When its <background-result> arrives, call pen_result with this taskId to get the validated result.'
@@ -26,6 +27,7 @@ export default Plugin.define({
             getSession: (sessionID) => context.session.get({ sessionID }),
             getSessionMessages: (sessionID) => context.session.context({ sessionID }),
             listModels: () => context.model.list({ types: ['chat'] }),
+            interruptSession: (sessionID) => context.session.interrupt({ sessionID }),
             readModelAliases: async () => (await readManifest(manifestFile()))?.modelAliases ?? {},
             storage: context.storage,
         })
@@ -109,6 +111,7 @@ export default Plugin.define({
         })
         const beforeRegistration = await context.tool.hook('execute.before', async (event) => {
             if (event.tool === 'subagent') tasks.beforeNativeCall(event.sessionID, event.input)
+            if (!(await hooks.hasRules('PreToolUse', event.tool))) return
             const outcome = await hooks.preTool({
                 sessionID: event.sessionID,
                 directory: await sessionDirectory(event.sessionID),
@@ -118,14 +121,20 @@ export default Plugin.define({
             if (outcome.blocked) throw new Error(`[hook:${event.tool}] ${outcome.message.slice(0, 2_000)}`)
         })
         const afterRegistration = await context.tool.hook('execute.after', async (event) => {
-            if (event.tool === 'subagent')
-                await tasks.afterNativeCall(
-                    event.sessionID,
-                    event.input,
-                    event.status === 'completed'
-                        ? { status: 'completed', metadata: event.result.metadata }
-                        : { status: 'error', message: describeError(event.error) },
-                )
+            if (event.tool === 'subagent') {
+                try {
+                    await tasks.afterNativeCall(
+                        event.sessionID,
+                        event.input,
+                        event.status === 'completed'
+                            ? { status: 'completed', metadata: event.result.metadata }
+                            : { status: 'error', message: describeError(event.error) },
+                    )
+                } catch {
+                    return
+                }
+            }
+            if (!(await hooks.hasRules('PostToolUse', event.tool))) return
             const outcome = await hooks.postTool({
                 sessionID: event.sessionID,
                 directory: await sessionDirectory(event.sessionID),
@@ -138,8 +147,17 @@ export default Plugin.define({
                 event.result = { ...event.result, content: hooks.appendFeedback(event.result.content, outcome.feedback.slice(0, 2_000)) }
         })
         const stopSignatures = new Map<string, string>()
+        const stopContinuations = new Map<string, number>()
         const idleRegistration = await context.session.hook('experimental.idle', async (event) => {
-            if (event.background.length > 0) return
+            try {
+                await handleIdle(event.sessionID, event.background.length)
+            } catch {
+                return
+            }
+        })
+        const handleIdle = async (sessionID: string, backgroundCount: number) => {
+            if (backgroundCount > 0) return
+            if (!(await hooks.hasRules('Stop'))) return
             const session = z
                 .object({
                     agent: z.string().optional(),
@@ -147,22 +165,28 @@ export default Plugin.define({
                     location: z.object({ directory: z.string() }).passthrough().optional(),
                 })
                 .passthrough()
-                .parse(await context.session.get({ sessionID: event.sessionID }))
+                .parse(await context.session.get({ sessionID }))
             if (session.parentID !== undefined || (session.agent !== undefined && session.agent !== 'pen')) return
             const messages = z
                 .array(z.object({ id: z.string(), type: z.string(), finish: z.string().optional() }).passthrough())
-                .parse(await context.session.context({ sessionID: event.sessionID }))
+                .parse(await context.session.context({ sessionID }))
             const signature = messages.filter((message) => message.type === 'assistant').at(-1)?.id
-            if (!signature || stopSignatures.get(event.sessionID) === signature) return
-            stopSignatures.set(event.sessionID, signature)
-            const outcome = await hooks.stop({ sessionID: event.sessionID, directory: session.location?.directory })
-            if (!outcome.blocked) return
+            if (!signature || stopSignatures.get(sessionID) === signature) return
+            stopSignatures.set(sessionID, signature)
+            const continuations = stopContinuations.get(sessionID) ?? 0
+            const outcome = await hooks.stop({ sessionID, directory: session.location?.directory, stopHookActive: continuations > 0 })
+            if (!outcome.blocked) {
+                stopContinuations.set(sessionID, 0)
+                return
+            }
+            if (continuations >= MAX_STOP_CONTINUATIONS) return
+            stopContinuations.set(sessionID, continuations + 1)
             await context.session.synthetic({
-                sessionID: event.sessionID,
-                text: `[Stop hook] ${outcome.message.slice(0, 2_000)}`,
+                sessionID,
+                text: `[Stop hook ${continuations + 1}/${MAX_STOP_CONTINUATIONS}] ${outcome.message.slice(0, 2_000)}`,
                 resume: true,
             })
-        })
+        }
         return async () => {
             tasks.dispose()
             await Promise.all([

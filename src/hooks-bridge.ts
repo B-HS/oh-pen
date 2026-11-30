@@ -1,11 +1,21 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { appendHookFeedback, buildHookPayload, claudeToolName, hookDecision, readHookRules, selectHookRules, type HookRule } from './hooks-config.ts'
+import {
+    appendHookFeedback,
+    buildHookPayload,
+    claudeToolName,
+    hookDecision,
+    readHookRules,
+    selectHookRules,
+    type HookEvent,
+    type HookRule,
+} from './hooks-config.ts'
 import { runHookCommand } from './hooks-runner.ts'
 
 export type HookRunResult = { blocked: boolean; message: string; feedback: string }
 
 const CONFIG_CACHE_MS = 5_000
+const EMPTY_RESULT: HookRunResult = { blocked: false, message: '', feedback: '' }
 
 export const claudeSettingsFiles = () => [join(homedir(), '.claude', 'settings.json'), join(homedir(), '.claude', 'settings.local.json')]
 
@@ -36,12 +46,23 @@ export const createClaudeHookBridge = (options: { files?: readonly string[]; ena
         return merged
     }
 
+    const matching = async (event: HookEvent, tool: string | undefined) =>
+        selectHookRules(await rules(), event, tool === undefined ? undefined : claudeToolName(tool))
+
     const execute = async (
-        event: 'PreToolUse' | 'PostToolUse' | 'Stop',
-        context: { sessionID: string; directory: string | undefined; tool?: string; input?: unknown; output?: unknown; error?: unknown },
+        event: HookEvent,
+        context: {
+            sessionID: string
+            directory: string | undefined
+            tool?: string
+            input?: unknown
+            output?: unknown
+            error?: unknown
+            stopHookActive?: boolean
+        },
     ): Promise<HookRunResult> => {
-        const selected = selectHookRules(await rules(), event, context.tool === undefined ? undefined : claudeToolName(context.tool))
-        if (selected.length === 0) return { blocked: false, message: '', feedback: '' }
+        const selected = await matching(event, context.tool)
+        if (selected.length === 0) return EMPTY_RESULT
         const payload = buildHookPayload({
             event,
             sessionID: context.sessionID,
@@ -50,24 +71,33 @@ export const createClaudeHookBridge = (options: { files?: readonly string[]; ena
             input: context.input,
             output: context.output,
             error: context.error,
+            stopHookActive: context.stopHookActive,
         })
-        let result: HookRunResult = { blocked: false, message: '', feedback: '' }
+        let result = EMPTY_RESULT
         for (const rule of selected) {
-            const outcome = await runHookCommand(rule, payload, context.directory)
-            const decision = hookDecision(outcome.exitCode, outcome.stderr || outcome.stdout)
-            if (!decision.message) continue
-            if (decision.block) result = { blocked: true, message: decision.message, feedback: result.feedback || decision.message }
-            else result = { ...result, feedback: [result.feedback, decision.message].filter(Boolean).join('\n') }
+            let decision: ReturnType<typeof hookDecision>
+            try {
+                const outcome = await runHookCommand(rule, payload, context.directory)
+                decision = hookDecision(outcome.exitCode, outcome.stderr)
+            } catch {
+                continue
+            }
+            if (!decision.block) continue
+            result = {
+                blocked: true,
+                message: decision.message || `${rule.command} hook blocked`,
+                feedback: decision.message,
+            }
         }
         return result
     }
 
     return {
-        preTool: (context: { sessionID: string; directory: string | undefined; tool: string; input: unknown }) =>
-            execute('PreToolUse', { ...context, tool: context.tool }),
+        hasRules: async (event: HookEvent, tool?: string) => (await matching(event, tool)).length > 0,
+        preTool: (context: { sessionID: string; directory: string | undefined; tool: string; input: unknown }) => execute('PreToolUse', context),
         postTool: (context: { sessionID: string; directory: string | undefined; tool: string; input: unknown; output: unknown; error?: unknown }) =>
-            execute('PostToolUse', { ...context, tool: context.tool }),
-        stop: (context: { sessionID: string; directory: string | undefined }) => execute('Stop', context),
+            execute('PostToolUse', context),
+        stop: (context: { sessionID: string; directory: string | undefined; stopHookActive?: boolean }) => execute('Stop', context),
         appendFeedback: appendHookFeedback,
     }
 }

@@ -20,7 +20,9 @@ const useUsage = (sessionID: () => string | undefined) => {
         if (!id) return undefined
         const current = context.ui.model.current()
         const limit = current
-            ? context.data.location.model.list()?.find((model) => model.providerID === current.providerID && model.modelID === current.modelID)?.limit
+            ? context.data.location.model
+                  .list()
+                  ?.find((model) => model.providerID === current.providerID && (model.modelID === current.modelID || model.id === current.modelID))?.limit
                   .context
             : undefined
         return summarizeUsage(context.data.session.message.list(id), limit)
@@ -83,7 +85,7 @@ const UsageFooter = (props: { sessionID: string | undefined }) => {
     const context = usePlugin()
     const usage = useUsage(() => props.sessionID)
     return (
-        <Show when={usage()}>
+        <Show when={usage() !== undefined && usage()!.messages > 0}>
             <text fg={context.theme.text.muted}>{formatUsage(usage()!)}</text>
         </Show>
     )

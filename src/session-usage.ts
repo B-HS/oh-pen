@@ -55,7 +55,7 @@ export const summarizeUsage = (messages: readonly unknown[], contextLimit?: numb
         tokens.cacheWrite += usage.cacheWrite
     }
     const contextUsed = latest ? latest.input + latest.cacheRead + latest.cacheWrite : 0
-    const contextPercent = contextLimit && contextLimit > 0 ? Math.min(100, (contextUsed / contextLimit) * 100) : undefined
+    const contextPercent = contextLimit && contextLimit > 0 ? (contextUsed / contextLimit) * 100 : undefined
     return {
         tokens,
         totalTokens: tokens.input + tokens.output + tokens.cacheRead + tokens.cacheWrite,

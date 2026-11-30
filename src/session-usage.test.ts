@@ -21,6 +21,11 @@ describe('세션 사용량 집계', () => {
         expect(usage.messages).toBe(2)
     })
 
+    test('한도를 넘은 사용량은 100으로 자르지 않는다', () => {
+        const usage = summarizeUsage([assistant({ input: 1500, output: 0, cache: { read: 0, write: 0 } }, 0)], 1000)
+        expect(usage.contextPercent).toBe(150)
+    })
+
     test('토큰 정보가 없으면 0으로 두고 limit이 없으면 percent를 비운다', () => {
         const usage = summarizeUsage([assistant(undefined, 0)], undefined)
         expect(usage.contextUsed).toBe(0)

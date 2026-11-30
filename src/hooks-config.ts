@@ -68,6 +68,7 @@ export type HookPayloadInput = {
     input: unknown
     output: unknown
     error: unknown
+    stopHookActive?: boolean
 }
 
 /** Adds the snake_case aliases Claude Code hooks read, without dropping the original OpenCode fields. */
@@ -94,6 +95,7 @@ export const buildHookPayload = (payload: HookPayloadInput) => {
         ...(toolInput ? { tool_input: toolInput } : {}),
         ...(payload.output === undefined ? {} : { tool_response: payload.output }),
         ...(payload.error === undefined ? {} : { error: payload.error }),
+        ...(payload.event === 'Stop' ? { stop_hook_active: payload.stopHookActive ?? false } : {}),
     }
 }
 
