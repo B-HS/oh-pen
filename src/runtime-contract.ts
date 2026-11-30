@@ -31,8 +31,21 @@ export const RelativeFileSchema = z
             !isSensitivePath(path),
         '프로젝트 내부의 비밀이 아닌 명시적 파일 경로만 허용합니다.',
     )
+export const OwnedPathSchema = z
+    .string()
+    .min(1)
+    .refine(
+        (path) => RelativeFileSchema.safeParse(path.endsWith('/') ? path.slice(0, -1) : path).success,
+        '프로젝트 내부의 비밀이 아닌 파일 경로 또는 `/`로 끝나는 디렉터리만 소유할 수 있습니다.',
+    )
+export const isOwnedPath = (ownedFiles: readonly string[], path: string) =>
+    ownedFiles.some((owned) => (owned.endsWith('/') ? path.startsWith(owned) : path === owned))
+export const WRITER_AGENTS = ['sub-pen', 'doc-pen'] as const
+export const isWriterAgent = (agent: string) => WRITER_AGENTS.some((writer) => writer === agent)
+export const isDocPenWritable = (path: string) => path.startsWith('docs/') && !/^docs\/(PROCESS\.md|acknowledge\/|history\/)/.test(path)
 const TextSchema = z.string().trim().min(1)
 const StringsSchema = z.array(TextSchema).min(1)
+const OptionalStringsSchema = z.array(TextSchema).default([])
 export const TaskContractSchema = z
     .strictObject({
         version: z.literal(1),
@@ -41,13 +54,14 @@ export const TaskContractSchema = z
         model: ModelRefSchema,
         goal: TextSchema,
         acceptanceCriteria: StringsSchema,
-        context: StringsSchema,
-        ownedFiles: z.array(RelativeFileSchema),
-        readFiles: z.array(RelativeFileSchema),
-        nonGoals: StringsSchema,
-        instructions: StringsSchema,
-        steps: StringsSchema,
-        checks: z.array(z.strictObject({ command: z.array(TextSchema).min(1), expectation: TextSchema })),
+        context: OptionalStringsSchema,
+        ownedFiles: z.array(OwnedPathSchema).default([]),
+        readFiles: z.array(RelativeFileSchema).default([]),
+        references: OptionalStringsSchema,
+        nonGoals: OptionalStringsSchema,
+        instructions: OptionalStringsSchema,
+        steps: OptionalStringsSchema,
+        checks: z.array(z.strictObject({ command: z.array(TextSchema).min(1), expectation: TextSchema })).default([]),
         dependsOn: z.array(TaskIdSchema).default([]),
         evidenceKeys: z.array(TaskIdSchema).default([]),
         limits: z
@@ -61,12 +75,9 @@ export const TaskContractSchema = z
             .prefault({}),
     })
     .superRefine((task, ctx) => {
-        if (!['sub-pen', 'doc-pen'].includes(task.agent) && task.ownedFiles.length > 0)
+        if (!isWriterAgent(task.agent) && task.ownedFiles.length > 0)
             ctx.addIssue({ code: 'custom', message: '읽기 전용 역할은 소유 파일을 가질 수 없습니다.' })
-        if (
-            task.agent === 'doc-pen' &&
-            task.ownedFiles.some((path) => !path.startsWith('docs/') || /^docs\/(PROCESS\.md|acknowledge\/|history\/)/.test(path))
-        )
+        if (task.agent === 'doc-pen' && task.ownedFiles.some((path) => !isDocPenWritable(path)))
             ctx.addIssue({ code: 'custom', message: 'doc-pen은 상태·합의·이력 이외의 docs 파일만 수정합니다.' })
         if (task.dependsOn.includes(task.taskId)) ctx.addIssue({ code: 'custom', message: '자기 자신에게 의존할 수 없습니다.' })
     })
@@ -133,7 +144,7 @@ export type Checkpoint = z.infer<typeof CheckpointSchema>
 export const validateResult = (input: unknown, contract: TaskContract) => {
     const result = TaskResultSchema.parse(input)
     if (result.taskId !== contract.taskId) throw new Error('다른 작업의 결과입니다.')
-    if (result.changedFiles.some((path) => !contract.ownedFiles.includes(path))) throw new Error('소유 범위 밖 변경을 보고했습니다.')
+    if (result.changedFiles.some((path) => !isOwnedPath(contract.ownedFiles, path))) throw new Error('소유 범위 밖 변경을 보고했습니다.')
     if (result.status === 'DONE') {
         if (contract.acceptanceCriteria.some((criterion) => !result.completedCriteria.includes(criterion)))
             throw new Error('완료 조건이 누락되었습니다.')

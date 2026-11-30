@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import { sha256 } from "./fs.ts"
-import { hasOnlyModelOverride, isValidModelRef, modelProfiles, readModelLine, writeModelLine } from "./models.ts"
+import { hasOnlyModelOverride, isValidModelAlias, modelProfiles, readModelLine, writeModelLine } from "./models.ts"
 
 const AGENT_WITHOUT_MODEL = `---
 description: test agent
@@ -12,22 +12,26 @@ Test body.
 `
 
 describe("agent 모델 참조", () => {
-  test("Codex와 Claude 기본 프로필을 역할에 맞게 배정한다", () => {
-    expect(modelProfiles.codex.pen).toBe("openai/gpt-6-sol#xhigh")
-    expect(modelProfiles.codex["sub-pen"]).toBe("openai/gpt-6-luna#max")
-    expect(modelProfiles.claude.pen).toBe("anthropic/claude-opus-5-5#high")
-    expect(modelProfiles.claude["sub-pen"]).toBe("anthropic/claude-sonnet-5#xhigh")
+  test("기본 프로필은 버전 없는 별칭으로 역할을 배정한다", () => {
+    expect(modelProfiles.codex.pen).toBe("openai/sol#xhigh")
+    expect(modelProfiles.codex["sub-pen"]).toBe("openai/luna#max")
+    expect(modelProfiles.claude.pen).toBe("anthropic/opus#high")
+    expect(modelProfiles.claude["sub-pen"]).toBe("anthropic/opus#high")
+    expect(modelProfiles.claude["explore-pen"]).toBe("anthropic/sonnet#xhigh")
+    expect(Object.values(modelProfiles.claude).some((model) => /\d/.test(model))).toBe(false)
   })
-  test("연결 가능한 provider/model 형식을 허용한다", () => {
-    expect(isValidModelRef("anthropic/claude-sonnet-4-6#high")).toBe(true)
-    expect(isValidModelRef("openrouter/vendor/model#fast")).toBe(true)
-    expect(isValidModelRef("provider/model")).toBe(true)
+
+  test("별칭과 provider/model 형식을 허용한다", () => {
+    expect(isValidModelAlias("anthropic/claude-sonnet-4-6#high")).toBe(true)
+    expect(isValidModelAlias("openrouter/vendor/model#fast")).toBe(true)
+    expect(isValidModelAlias("opus")).toBe(true)
+    expect(isValidModelAlias("sonnet#xhigh")).toBe(true)
   })
 
   test("불완전한 모델 참조를 거부한다", () => {
-    expect(isValidModelRef("model-only")).toBe(false)
-    expect(isValidModelRef("provider/#high")).toBe(false)
-    expect(isValidModelRef("provider/model#")).toBe(false)
+    expect(isValidModelAlias("provider/#high")).toBe(false)
+    expect(isValidModelAlias("provider/model#")).toBe(false)
+    expect(isValidModelAlias("a#b#c")).toBe(false)
   })
 })
 

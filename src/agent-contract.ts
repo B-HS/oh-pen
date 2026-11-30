@@ -56,6 +56,7 @@ export const permissionProbes = (id: string) => {
             ...common,
             { action: 'pen_subagent', resource: '*', expected: 'allow' as const },
             { action: 'pen_status', resource: '*', expected: 'allow' as const },
+            { action: 'pen_result', resource: '*', expected: 'allow' as const },
             { action: 'shell', resource: 'git push origin main --force', expected: 'deny' as const },
         ]
     const specialist = [
@@ -63,6 +64,7 @@ export const permissionProbes = (id: string) => {
         { action: 'subagent', resource: 'sub-pen', expected: 'deny' as const },
         { action: 'pen_subagent', resource: '*', expected: 'deny' as const },
         { action: 'pen_status', resource: '*', expected: 'deny' as const },
+        { action: 'pen_result', resource: '*', expected: 'deny' as const },
     ]
     if (id === 'sub-pen') return [...specialist, { action: 'shell', resource: 'git -C . commit -m test', expected: 'deny' as const }]
     const readOnly = [

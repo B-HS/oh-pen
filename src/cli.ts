@@ -5,7 +5,8 @@ import { readConfig, readDefaultAgent, readRootModel } from "./config.ts"
 import { exists } from "./fs.ts"
 import { install } from "./install.ts"
 import { runInterview, type InstallAnswers } from "./interview.ts"
-import { conventionModels, modelProfiles, type ModelMode } from "./models.ts"
+import { conventionModels, listConnectedModels, modelProfiles, resolveAgentModels, type ModelMode } from "./models.ts"
+import { resolveModelAlias } from "./model-alias.ts"
 import { configFile } from "./paths.ts"
 import { uninstall } from "./uninstall.ts"
 import { runVerify } from "./verify.ts"
@@ -68,7 +69,7 @@ const printHelp = () => {
       "  --force            사용자 수정 파일도 덮어씀",
       "  --no-interview     기본값으로 진행",
       "  --no-backup        백업 생략",
-      "  --models <mode>    codex | claude | inherit",
+      "  --models <mode>    codex | claude | inherit (별칭은 설치 시 최신 연결 모델로 해석)",
       "  --help             도움말",
     ].join("\n"),
   )
@@ -141,6 +142,17 @@ const noInterviewAnswers = (flags: Flags, context: { defaultAgent: string | unde
   }
 }
 
+const resolveAnswerModels = async (answers: InstallAnswers): Promise<InstallAnswers> => {
+  const keepsRootModel = !answers.rootModel || answers.rootModel === answers.currentRootModel
+  if (Object.keys(answers.models).length === 0 && keepsRootModel) return answers
+  const candidates = await listConnectedModels()
+  return {
+    ...answers,
+    models: resolveAgentModels(answers.models, candidates),
+    rootModel: keepsRootModel || !answers.rootModel ? answers.rootModel : resolveModelAlias(answers.rootModel, candidates),
+  }
+}
+
 const main = async () => {
   const flags = parseFlags(process.argv.slice(2))
   if (flags.help) {
@@ -179,9 +191,11 @@ const main = async () => {
   const currentRootModel = readRootModel(currentConfig)
   const context = { currentDefaultAgent, currentRootModel }
 
-  const answers = flags.noInterview
-    ? noInterviewAnswers(flags, { defaultAgent: currentDefaultAgent, rootModel: currentRootModel })
-    : await runInterview(context)
+  const answers = await resolveAnswerModels(
+    flags.noInterview
+      ? noInterviewAnswers(flags, { defaultAgent: currentDefaultAgent, rootModel: currentRootModel })
+      : await runInterview(context),
+  )
 
   const result = await install({
     answers,

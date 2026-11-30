@@ -13,6 +13,31 @@ const AssistantSchema = z.object({
     tokens: z.object({ input: z.number(), output: z.number() }).passthrough().optional(),
 })
 
+const SettledAssistantSchema = z.object({
+    time: z.object({ created: z.number(), completed: z.number().optional() }),
+    finish: z.string().optional(),
+    error: z.unknown().optional(),
+})
+
+export const NO_COMPLETED_RESULT = '정상적으로 끝난 assistant 결과가 없습니다.'
+
+export const isSessionSettled = (input: unknown, startedAt: number) => {
+    const last = z
+        .array(z.object({ type: z.string() }).passthrough())
+        .parse(input)
+        .filter((message) => message.type === 'assistant')
+        .flatMap((message) => {
+            const parsed = SettledAssistantSchema.safeParse(message)
+            return parsed.success ? [parsed.data] : []
+        })
+        .filter((message) => message.time.created >= startedAt)
+        .toSorted((left, right) => left.time.created - right.time.created)
+        .at(-1)
+    if (!last) return false
+    if (last.error !== undefined) return true
+    return last.time.completed !== undefined && last.finish !== undefined && last.finish !== 'tool-calls'
+}
+
 export const readSessionResult = (input: unknown, task: TaskContract, startedAt: number) => {
     const messages = z
         .array(z.object({ type: z.string() }).passthrough())
@@ -22,7 +47,7 @@ export const readSessionResult = (input: unknown, task: TaskContract, startedAt:
         .filter((message) => message.time.created >= startedAt)
         .toSorted((left, right) => left.time.created - right.time.created)
     const last = messages.at(-1)
-    if (!last || !last.time.completed || last.finish !== 'stop') throw new Error('정상적으로 끝난 assistant 결과가 없습니다.')
+    if (!last || !last.time.completed || last.finish !== 'stop') throw new Error(NO_COMPLETED_RESULT)
     const selected = parseModelRef(task.model)
     if (
         messages.some(
@@ -39,8 +64,7 @@ export const readSessionResult = (input: unknown, task: TaskContract, startedAt:
         .map((part) => part.text ?? '')
         .join('\n')
         .trim()
-    const unwrapped = text.replace(/^```(?:json)?\s*\n/, '').replace(/\n```$/, '')
-    const result: unknown = JSON.parse(unwrapped)
+    const result = parseJsonResult(text)
     return {
         result,
         steps: messages.length,
@@ -50,5 +74,18 @@ export const readSessionResult = (input: unknown, task: TaskContract, startedAt:
         cost: messages.every((message) => message.cost !== undefined)
             ? messages.reduce((total, message) => total + (message.cost ?? 0), 0)
             : null,
+    }
+}
+
+const parseJsonResult = (text: string): unknown => {
+    const fenced = text.match(/```(?:json)?\s*\n([\s\S]*?)\n```/g)?.at(-1)
+    const candidate = fenced ? fenced.replace(/^```(?:json)?\s*\n/, '').replace(/\n```$/, '') : text
+    try {
+        return JSON.parse(candidate)
+    } catch {
+        const start = candidate.indexOf('{')
+        const end = candidate.lastIndexOf('}')
+        if (start === -1 || end <= start) throw new Error('마지막 응답에서 JSON 결과 객체를 찾지 못했습니다.')
+        return JSON.parse(candidate.slice(start, end + 1))
     }
 }

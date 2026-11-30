@@ -1,6 +1,6 @@
 import { readFile, rm } from 'node:fs/promises'
 import { z } from 'zod'
-import { CheckpointSchema, RUNTIME_LIMITS, TaskContractSchema, TaskResultSchema, validateResult } from './runtime-contract.ts'
+import { CheckpointSchema, RUNTIME_LIMITS, isOwnedPath, TaskContractSchema, TaskResultSchema, validateResult } from './runtime-contract.ts'
 import type { Checkpoint } from './runtime-contract.ts'
 import { acquireSlot, digest, loadEvidence, readCheckpoint, safeFile, snapshotProject, taskPath, writeJson } from './runtime-state.ts'
 import { createOpenCodeTransport } from './runtime-transport.ts'
@@ -141,7 +141,7 @@ export const runTask = async (
             (path) => snapshot.files[path] !== after.files[path],
         )
         if (after.head !== snapshot.head) throw new Error('작업 중 Git HEAD가 변경되었습니다. 자동 복구하지 않습니다.')
-        if (changed.some((path) => !contract.ownedFiles.includes(path)))
+        if (changed.some((path) => !isOwnedPath(contract.ownedFiles, path)))
             throw new Error('소유 범위 밖 파일 변경을 감지했습니다. 자동 복구하지 않습니다.')
         if (changed.some((path) => !result.changedFiles.includes(path))) throw new Error('보고에서 누락된 파일 변경이 있습니다.')
         checkpoint = {
@@ -163,7 +163,7 @@ export const runTask = async (
             const changed = [...new Set([...Object.keys(checkpoint.snapshot.files), ...Object.keys(current.files)])].filter(
                 (path) => checkpoint?.snapshot.files[path] !== current.files[path],
             )
-            if (current.head !== checkpoint.snapshot.head || changed.some((path) => !contract.ownedFiles.includes(path))) {
+            if (current.head !== checkpoint.snapshot.head || changed.some((path) => !isOwnedPath(contract.ownedFiles, path))) {
                 checkpoint.status = 'BLOCKED'
                 checkpoint.reason = 'Git 또는 소유 범위 밖 변경을 검토해야 합니다. 원래 체크포인트를 보존합니다.'
             } else checkpoint.snapshot = current
@@ -211,7 +211,7 @@ export const recoverTask = async (directory: string, id: string, transport = cre
     const changed = [...new Set([...Object.keys(checkpoint.snapshot.files), ...Object.keys(current.files)])].filter(
         (path) => checkpoint.snapshot.files[path] !== current.files[path],
     )
-    const isOutsideScope = current.head !== checkpoint.snapshot.head || changed.some((path) => !checkpoint.contract.ownedFiles.includes(path))
+    const isOutsideScope = current.head !== checkpoint.snapshot.head || changed.some((path) => !isOwnedPath(checkpoint.contract.ownedFiles, path))
     const recovered = {
         ...checkpoint,
         status: isOutsideScope ? ('BLOCKED' as const) : ('INTERRUPTED' as const),

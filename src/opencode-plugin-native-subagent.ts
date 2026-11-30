@@ -2,12 +2,12 @@ import { z } from 'zod'
 import { SessionIdSchema } from './runtime-contract.ts'
 import type { TaskContract } from './runtime-contract.ts'
 
-export const NativeSubagentInputSchema = z.strictObject({
+export const NativeSubagentInputSchema = z.object({
     description: z.string().min(1),
     prompt: z.string().min(1),
     agent: z.string().min(1),
-    sessionID: SessionIdSchema.optional(),
-    background: z.boolean().optional(),
+    model: z.string().optional(),
+    sessionID: SessionIdSchema.or(z.literal('')).optional(),
 })
 
 export const NativeSubagentMetadataSchema = z
@@ -24,12 +24,19 @@ export const createNativeSubagentInput = (task: TaskContract, prompt: string, ch
     description: `pen ${task.taskId}`,
     prompt,
     agent: task.agent,
+    model: task.model,
     ...(childSessionId ? { sessionID: SessionIdSchema.parse(childSessionId) } : {}),
 })
 
 export const nativeSubagentInputKey = (input: unknown) => {
     const actual = NativeSubagentInputSchema.parse(input)
-    return JSON.stringify({ ...actual, background: undefined })
+    return JSON.stringify({
+        description: actual.description,
+        prompt: actual.prompt,
+        agent: actual.agent,
+        model: actual.model || undefined,
+        sessionID: actual.sessionID || undefined,
+    })
 }
 
 export const createNativeSubagentAttemptGuard = () => {
@@ -45,19 +52,19 @@ export const createNativeSubagentAttemptGuard = () => {
         },
         assertUnstagedCallAllowed: (parentSessionId: string, input: unknown) => {
             if (requiresRestage.has(parentSessionId))
-                throw new Error('이 parent session의 이전 pen_subagent 호출이 실패했습니다. native 재시도 전에 pen_subagent를 다시 호출하세요.')
+                throw new Error('이 parent session의 이전 pen_subagent 실행이 실패했습니다. native 재시도 전에 pen_subagent를 다시 호출하세요.')
             if (consumedInputs.get(parentSessionId)?.has(nativeSubagentInputKey(input)))
-                throw new Error('이미 사용한 pen_subagent 입력입니다. 새 작업은 새 계약으로 준비하세요.')
+                throw new Error('이미 사용한 pen_subagent 입력입니다. 이어서 지시하려면 sessionID와 새 prompt를, 새 작업이면 새 계약을 사용하세요.')
         },
     }
 }
 
-export const validateNativeSubagentInput = (input: unknown, expected: NativeSubagentInput) => {
-    const actual = NativeSubagentInputSchema.parse(input)
-    if (actual.background === true) throw new Error('pen_subagent 작업은 foreground native subagent로 실행해야 합니다.')
-    if (nativeSubagentInputKey(actual) !== nativeSubagentInputKey(expected))
-        throw new Error('native subagent 입력이 준비된 pen_subagent 계약과 다릅니다. 준비 결과의 nextInput을 그대로 사용하세요.')
-    return actual
+/** Returns the prepared input that matches a native subagent call, ignoring fields the host drops such as empty strings. */
+export const findPreparedInput = <Item extends { expected: NativeSubagentInput }>(input: unknown, prepared: readonly Item[]) => {
+    const parsed = NativeSubagentInputSchema.safeParse(input)
+    if (!parsed.success) return undefined
+    const key = nativeSubagentInputKey(parsed.data)
+    return prepared.find((item) => nativeSubagentInputKey(item.expected) === key)
 }
 
 export const readNativeSubagentSessionId = (input: unknown) => {

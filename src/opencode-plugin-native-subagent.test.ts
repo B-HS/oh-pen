@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 import {
-    createNativeSubagentInput,
     createNativeSubagentAttemptGuard,
+    createNativeSubagentInput,
+    findPreparedInput,
     nativeSubagentInputKey,
     readNativeSubagentSessionId,
-    validateNativeSubagentInput,
 } from './opencode-plugin-native-subagent.ts'
 import { TaskContractSchema } from './runtime-contract.ts'
 
@@ -15,40 +15,28 @@ const contract = TaskContractSchema.parse({
     model: 'provider/vendor/model#high',
     goal: '조사',
     acceptanceCriteria: ['확인'],
-    context: ['확인할 파일이 있습니다.'],
-    ownedFiles: [],
-    readFiles: [],
-    nonGoals: ['변경'],
-    instructions: ['읽기만 합니다.'],
-    steps: ['조사합니다.'],
-    checks: [],
 })
 
-describe('OpenCode V2 plugin native subagent 경계', () => {
-    test('준비된 계약을 native subagent 입력으로 변환한다', () => {
+describe('OpenCode 2.4 native subagent 경계', () => {
+    test('준비된 계약을 model 이 포함된 native subagent 입력으로 변환한다', () => {
         expect(createNativeSubagentInput(contract, 'prompt')).toEqual({
             description: 'pen plugin-native-task-test',
             prompt: 'prompt',
             agent: 'explore-pen',
+            model: 'provider/vendor/model#high',
         })
-        expect(createNativeSubagentInput(contract, 'prompt', 'ses_child')).toEqual({
-            description: 'pen plugin-native-task-test',
-            prompt: 'prompt',
-            agent: 'explore-pen',
-            sessionID: 'ses_child',
-        })
+        expect(createNativeSubagentInput(contract, 'prompt', 'ses_child')).toMatchObject({ sessionID: 'ses_child' })
     })
 
-    test('계약과 다른 native subagent 입력 및 background 실행을 거부한다', () => {
+    test('host가 지운 빈 문자열 필드와 알 수 없는 필드는 비교에서 무시한다', () => {
         const expected = createNativeSubagentInput(contract, 'prompt')
-        expect(() => validateNativeSubagentInput({ ...expected, prompt: 'changed' }, expected)).toThrow('계약과 다릅니다')
-        expect(() => validateNativeSubagentInput({ ...expected, background: true }, expected)).toThrow('foreground')
-        expect(validateNativeSubagentInput({ ...expected, background: false }, expected)).toMatchObject(expected)
-        expect(nativeSubagentInputKey({ ...expected, background: false })).toBe(nativeSubagentInputKey(expected))
+        expect(nativeSubagentInputKey({ ...expected, sessionID: '' })).toBe(nativeSubagentInputKey(expected))
+        expect(findPreparedInput({ ...expected, background: true }, [{ expected }])).toEqual({ expected })
+        expect(findPreparedInput({ ...expected, prompt: 'changed' }, [{ expected }])).toBeUndefined()
     })
 
-    test('설치 버전별 metadata 키에서 native child session ID를 읽는다', () => {
-        expect(readNativeSubagentSessionId({ sessionID: 'ses_current' })).toBe('ses_current')
+    test('metadata 키에서 native child session ID를 읽는다', () => {
+        expect(readNativeSubagentSessionId({ sessionID: 'ses_current', status: 'running' })).toBe('ses_current')
         expect(readNativeSubagentSessionId({ sessionId: 'ses_legacy' })).toBe('ses_legacy')
         expect(() => readNativeSubagentSessionId({})).toThrow('native child session ID')
     })
@@ -63,7 +51,5 @@ describe('OpenCode V2 plugin native subagent 경계', () => {
         guard.stage('ses_parent')
         expect(() => guard.assertUnstagedCallAllowed('ses_parent', first)).toThrow('이미 사용한')
         expect(guard.assertUnstagedCallAllowed('ses_parent', second)).toBeUndefined()
-        guard.complete('ses_parent', second, 'success')
-        expect(() => guard.assertUnstagedCallAllowed('ses_parent', second)).toThrow('이미 사용한')
     })
 })

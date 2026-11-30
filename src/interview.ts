@@ -1,5 +1,5 @@
 import { cancel, confirm, group, intro, isCancel, log, select, text } from "@clack/prompts"
-import { conventionModels, isValidModelRef, modelProfiles, type AgentModels, type ModelMode } from "./models.ts"
+import { conventionModels, isValidModelAlias, modelProfiles, type AgentModels, type ModelMode } from "./models.ts"
 
 export type InstallAnswers = {
   modelMode: ModelMode
@@ -31,7 +31,7 @@ const askModel = async (message: string, fallback: string) => {
       defaultValue: fallback,
       validate: (input) => {
         const candidate = input && input.length > 0 ? input : fallback
-        return isValidModelRef(candidate) ? undefined : "형식: provider/model 또는 provider/model#variant"
+        return isValidModelAlias(candidate) ? undefined : "형식: opus, sonnet#xhigh, provider/model 또는 provider/model#variant"
       },
     }),
   )
@@ -60,12 +60,12 @@ export const runInterview = async (context: {
             {
               value: "codex" as const,
               label: "Codex 기본값",
-              hint: "GPT-6 Sol xhigh / Luna max",
+              hint: "Sol xhigh / Luna max (설치 시 최신 버전으로 해석)",
             },
             {
               value: "claude" as const,
               label: "Claude 기본값",
-              hint: "Opus 5.5 high / Sonnet 5 xhigh",
+              hint: "Opus high / Sonnet xhigh (설치 시 최신 버전으로 해석)",
             },
             { value: "inherit" as const, label: "부모 모델 상속" },
             { value: "custom" as const, label: "직접 지정" },
@@ -107,7 +107,7 @@ export const runInterview = async (context: {
 
   if (modelMode === "custom") {
     for (const [agent, fallback] of modelEntries) {
-      models[agent] = await askModel(`${agent} 모델 (provider/model#variant)`, fallback)
+      models[agent] = await askModel(`${agent} 모델 (별칭 또는 provider/model#variant)`, fallback)
     }
   }
 
