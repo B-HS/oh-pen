@@ -49,6 +49,7 @@
 | D25 | 위임 계약 입력 (2026-11-30) | **필수는 taskId·agent·goal, 나머지는 정규화하고 경고로 알림** | 외부·디렉터리 readFiles, 읽기 전용 ownedFiles, 누락 배열 때문에 반복 거부되던 문제 해소. 비밀 경로와 쓰기 역할의 외부 소유만 오류 |
 | D26 | llm-rules 위임 규칙과 관계 (2026-11-30) | **D17 시작 질문 유지, workflow A 선택을 사용자의 위임 요청으로 간주** | llm-rules 코어는 요청 시에만 위임하지만 프로젝트 합의가 우선한다 |
 | D27 | Claude Code hook 이식 (2026-11-30) | **`~/.claude/settings.json`의 PreToolUse·PostToolUse·Stop을 같은 payload로 실행** | 기존 시크릿 스캔·lint 피드백·Stop 가드를 그대로 재사용. exit 2만 차단/계속, 나머지는 경고. `PEN_DISABLE_CLAUDE_HOOKS=1`로 해제 |
+| D32 | v0.5 문서·웹 (2026-12-01) | **package 0.5.0, README·랜딩에 예산·worktree·hook·sidebar·/context 반영, OpenCode 2.4 계약 문서를 사이트에 노출** | 현재 구현과 문서가 같은 상태를 설명하도록 동기화 |
 | D31 | 공식 문서 정합 수정 (2026-12-01) | **Stop을 `session.execution.*` 이벤트로 전환, UserPromptSubmit 비차단, worktree 이동 확인, 429 status 재시도, panel·keymap 이름 정리** | 공식 문서에 없는 `experimental.idle`·prompt rejection 의존을 제거 |
 | D30 | 위임 예산·격리·hook 확장 (2026-12-01) | **`maxTokens`·`maxCost` 초과 시 child 중단, `isolation: worktree`, hook 7종과 JSON 출력, rate limit backoff** | OpenCode 2.4 `session.create(location)`·`worktree.create`·`retry` hook으로 구현 |
 | D29 | 리뷰 후속 수정 (2026-12-01) | **Stop hook 반복 제한·`stop_hook_active`, hook 예외 격리, 초과 시 child 중단, exit 2만 피드백** | adapter가 after/session hook 예외를 defect로 올리는 것을 확인하고 차단 |

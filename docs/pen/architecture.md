@@ -163,7 +163,7 @@ subagent prompt에는 다음을 실제 파일 근거로 제공한다.
 
 Markdown body는 OpenCode V2에서 provider별 기본 system prompt를 대체한다. 따라서 각 custom agent는 역할·권한·완료·보고 계약을 self-contained하게 유지하고, 프로젝트별 코딩 컨벤션은 실제 `AGENTS.md`와 instructions에서 받는다.
 
-## 10. 실행 계약·상태·재사용 (v0.4.0)
+## 10. 실행 계약·상태·재사용 (v0.5.0)
 
 공통 작업/결과 스키마, native child의 호출별 모델 적용·검증·재개와 호환 CLI의 상태·취소·근거 재사용은 [실행 도구 안내](runtime.md)를 따릅니다. native child는 같은 결과 계약과 메인 소유 PROCESS 기록을 사용합니다. 시작 질문의 모델 선택지는 설치된 Codex 기본 배정(Sol / Luna), 설치된 Claude 기본 배정(Opus / Sonnet), pen 모델 상속, 역할별 직접 지정(별칭 또는 `provider/model#variant`)입니다.
 

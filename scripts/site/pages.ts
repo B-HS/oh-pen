@@ -102,12 +102,12 @@ export const homePage = () =>
 </div>
 <section class="section" aria-labelledby="runtime-title">
   <div class="section-heading">
-    <div><p class="section-kicker">Available in v0.4</p><h2 class="section-title" id="runtime-title">Keep delegated work accountable.</h2></div>
-    <p class="section-lead">Delegated work runs as native OpenCode child sessions in the background. Each child receives one work contract, and pen retrieves the checked result with pen_result.</p>
+    <div><p class="section-kicker">Available in v0.5</p><h2 class="section-title" id="runtime-title">Keep delegated work accountable.</h2></div>
+    <p class="section-lead">Delegated work runs as native OpenCode child sessions in the background. Each child receives one normalized contract, an optional budget or worktree, and pen retrieves the checked result with pen_result.</p>
   </div>
   <div class="workflow-grid">
     <article class="workflow-card"><span class="workflow-index">01</span><h3>Define the task</h3><p>Only a task ID, an agent, and a goal are required. Ownership, context, model, criteria, and checks are normalized with warnings before work begins.</p></article>
-    <article class="workflow-card"><span class="workflow-index">02</span><h3>Bound the run</h3><p>Use explicit time, step, output, and attempt limits. Shared-checkout writes run one at a time.</p></article>
+    <article class="workflow-card"><span class="workflow-index">02</span><h3>Bound the run</h3><p>Set time, step, output, token, and cost limits, or isolate a writer in its own worktree. Shared-checkout writes run one at a time.</p></article>
     <article class="workflow-card"><span class="workflow-index">03</span><h3>Resume with evidence</h3><p>Collect a background child's result with pen_result and correct an invalid one in the same session. Resume a checkpoint only after the contract and project state are checked.</p></article>
     <article class="workflow-card"><span class="workflow-index">04</span><h3>Review the result</h3><p>Check structured results, reuse valid research, and inspect observed usage without guessing missing costs.</p></article>
   </div>
@@ -157,7 +157,7 @@ ${specialists
     <div>
       <span class="panel-icon">${icon("list")}</span>
       <h3>Per-role model assignment</h3>
-      <p>Choose Sol with Luna specialists, or Claude Opus with Sonnet specialists. Profiles are version-free aliases that the installer resolves to the newest connected model. Task-specific inheritance and direct models do not rewrite installed agent files.</p>
+      <p>Choose Sol with Luna specialists, or Claude Opus with Sonnet specialists. Profiles are version-free aliases stored in the install manifest and resolved to the newest connected model at delegation time. Task-specific inheritance and direct models do not rewrite installed agent files.</p>
       ${checkItems([
           "Codex: Sol xhigh for pen, Luna max for specialists",
           "Claude: Opus high for pen and the reasoning-heavy roles, Sonnet xhigh for explore, doc, and verify",
@@ -165,7 +165,7 @@ ${specialists
           "Direct provider/model#variant input without config edits",
       ])}
       <pre class="code-sample"><code>pen_subagent({ contract: { taskId: "locate-auth", agent: "explore-pen", goal: "Find the auth entry points", model: "sonnet#xhigh" } })</code></pre>
-      <p>Start with the <a href="docs/runtime.html">task contract example</a>. Omit <code>model</code> to keep the installed role model.</p>
+      <p>Start with the <a href="docs/runtime.html">task contract example</a>. Omit <code>model</code> to use the stored role profile; a user-edited agent model line still wins.</p>
     </div>
     <div>
       <span class="panel-icon">${icon("doc")}</span>
@@ -183,34 +183,49 @@ ${specialists
 <section class="section" aria-labelledby="session-state-title">
   <div class="section-heading">
     <div><p class="section-kicker">Session continuity</p><h2 class="section-title" id="session-state-title">Keep the goal visible. Bring Claude Code with you.</h2></div>
-    <p class="section-lead">Version 0.4 adds a live Goal and Todo panel while mapping existing Claude Code rules and commands into the paths OpenCode V2 actually loads.</p>
+    <p class="section-lead">Version 0.5 adds a live Goal, Todo, verification, and subagent sidebar while mapping Claude Code rules, commands, and hooks into OpenCode V2.</p>
   </div>
   <div class="split-panel">
     <div>
       <span class="panel-icon">${icon("list")}</span>
       <h3>Live Goal and Todo sidebar</h3>
-      <p>Run one command to anchor the objective. The primary agent replaces the full Todo state after each transition, and the right sidebar reacts to the latest successful update.</p>
+      <p>Run one command to anchor the objective. The primary agent replaces the full Todo state after each transition, and the sidebar also tracks each task's verification result, the subagent tree, and running jobs.</p>
       ${checkItems([
           "One durable objective per session",
           "At most one active Todo at a time",
           "Pending, active, done, and cancelled states",
           "Current state returned to every model context",
+          "Verification status, subagent tree, and background jobs in the same sidebar",
       ])}
       <pre class="code-sample"><code>/goal &lt;objective&gt;</code></pre>
     </div>
     <div>
       <span class="panel-icon">${icon("workflow")}</span>
       <h3>Claude Code rules and commands</h3>
-      <p>OpenCode V2 has no automatic Claude Code fallback. The installer creates live links for the global rule and every nested Markdown command, then disables project-specific OpenCode instructions.</p>
+      <p>OpenCode V2 has no automatic Claude Code fallback. The installer links the global rule and every nested Markdown command, then bridges Claude Code command hooks into OpenCode tool, prompt, and execution events.</p>
       ${checkItems([
           "CLAUDE.md exposed as the global AGENTS.md",
           "Nested .claude/commands paths preserved",
           "Project AGENTS.md discovery disabled",
           "Managed links verified against the install manifest",
+          "PreToolUse blocking, PostToolUse feedback, and Stop continuation",
+          "SessionStart and UserPromptSubmit inject context without blocking",
       ])}
       <pre class="code-sample"><code>~/.config/opencode/AGENTS.md -&gt; ~/.claude/CLAUDE.md</code></pre>
       <p>Start a new terminal and OpenCode process after installation. See the <a href="docs/installer.html">installer guide</a> for the full file map.</p>
     </div>
+  </div>
+</section>
+<section class="section" aria-labelledby="guardrails-title">
+  <div class="section-heading">
+    <div><p class="section-kicker">Runtime guardrails</p><h2 class="section-title" id="guardrails-title">Bound cost, isolate writes, reuse your hooks.</h2></div>
+    <p class="section-lead">Delegation stays useful under load: budgets stop runaway children, worktrees keep writers apart, and Claude Code hooks keep their existing guardrails.</p>
+  </div>
+  <div class="workflow-grid">
+    <article class="workflow-card"><span class="workflow-index">01</span><h3>Budgets</h3><p>Set maxTokens or maxCost per contract. Exceeding either interrupts the child and records FAILED instead of consuming more budget.</p></article>
+    <article class="workflow-card"><span class="workflow-index">02</span><h3>Worktree isolation</h3><p>isolation: "worktree" creates a checkout, moves the child session there, and verifies the location before the first prompt. Parallel writers no longer share a checkout.</p></article>
+    <article class="workflow-card"><span class="workflow-index">03</span><h3>Claude Code hooks</h3><p>PreToolUse can block, PostToolUse can return feedback, and Stop can continue twice with stop_hook_active. SessionStart and UserPromptSubmit add context without blocking.</p></article>
+    <article class="workflow-card"><span class="workflow-index">04</span><h3>Visibility</h3><p>The sidebar shows verification status, the subagent tree, and running jobs. /context and the prompt footer track tokens and cost, and notifications cover turns, subagents, permissions, and forms.</p></article>
   </div>
 </section>
 <section class="section" aria-labelledby="autonomy-title">

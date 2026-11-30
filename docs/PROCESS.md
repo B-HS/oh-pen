@@ -1,5 +1,12 @@
 # PROCESS
 
+## 작업: README·웹 v0.5 동기화 (2026-12-01)
+
+- [x] a. README의 모델 배정·hook·sidebar·실행 한도 설명을 현재 구현(manifest 별칭, 7개 hook, 예산·worktree, 검증·subagent 패널)에 맞게 수정
+- [x] b. 웹 랜딩 v0.5 표기, Runtime guardrails 섹션, Claude hook·sidebar 문구 보강
+- [x] c. 사이트 문서 목록에 OpenCode 2.4 subagent·plugin 계약 페이지 추가
+- [x] d. package 0.5.0, 사이트 빌드(9 pages, 16 assets), 121 tests·typecheck·전역 설치 verify
+
 ## 작업: OpenCode 공식 문서 정합 수정 (2026-12-01)
 
 - [x] a. worktree child를 `session.move`로 옮기고 `session.get`으로 확인, 실패 시 준비 중단·checkout 정리

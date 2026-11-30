@@ -143,7 +143,7 @@ Review the current changes. List findings in severity order with file and line r
 
 OpenCode는 `latest`나 family 이름 같은 모델 별칭을 해석하지 않는다. selector는 정확한 `provider/model` 또는 `provider/model#variant`만 받는다. 이 프로젝트의 `opus`·`sonnet#xhigh` 같은 별칭은 installer와 `pen_subagent`가 연결된 모델 목록에서 최신 모델로 해석한 뒤 정확한 ID로 전달한다.
 
-v0.4는 이 계약을 OpenCode V2 plugin의 지원 API로 처리한다.
+v0.5는 이 계약을 OpenCode V2 plugin의 지원 API로 처리한다.
 
 - `pen_subagent`가 계약을 정규화·검증해 `nextInput`(정규화된 `model` 포함)을 반환하고, 현재 parent session에 다음 native 호출로 예약한다.
 - native `subagent`가 `nextInput`으로 실제 child session을 만들고 `model`을 해당 child에만 적용하므로 `parentID`와 built-in subagent UI가 유지된다. `session.switchModel`·child prompt hook은 쓰지 않는다.

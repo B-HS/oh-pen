@@ -2,7 +2,7 @@
 
 ## 적용 범위
 
-v0.4.0은 메인 `pen`과 전문 에이전트 7종, OpenCode V2 server·TUI plugin, `/goal`, 계약 스키마와 Bun 호환 실행 도구를 함께 설치합니다. 모든 workflow 위임은 같은 경로를 씁니다. `pen_subagent`가 계약을 정규화·검증해 `nextInput`을 반환하고, OpenCode 2.4의 native `subagent`가 그 입력으로 실제 child session을 만듭니다. 계약의 모델은 `nextInput.model`에 담겨 native `subagent`의 `model` 인자로 해당 child에만 적용되며 설치된 모델·root 설정을 변경하지 않습니다.
+v0.5.0은 메인 `pen`과 전문 에이전트 7종, OpenCode V2 server·TUI plugin, `/goal`, 계약 스키마와 Bun 호환 실행 도구를 함께 설치합니다. 모든 workflow 위임은 같은 경로를 씁니다. `pen_subagent`가 계약을 정규화·검증해 `nextInput`을 반환하고, OpenCode 2.4의 native `subagent`가 그 입력으로 실제 child session을 만듭니다. 계약의 모델은 `nextInput.model`에 담겨 native `subagent`의 `model` 인자로 해당 child에만 적용되며 설치된 모델·root 설정을 변경하지 않습니다.
 
 OpenCode 2.4의 native `subagent`는 항상 background로 실행되어 즉시 `sessionID`와 `running`을 반환합니다. 결과는 `<background-result>` 메시지가 도착한 뒤 `pen_result({ taskId })`로 회수합니다. plugin 도구는 `pen_subagent`·`pen_result`·`pen_status` 세 가지입니다.
 
@@ -54,7 +54,8 @@ hook은 사용자가 Claude Code에 이미 설정한 명령을 실행합니다. 
   "checks": [],
   "dependsOn": [],
   "evidenceKeys": [],
-  "limits": { "timeoutMs": 600000, "maxAttempts": 2, "maxConcurrent": 2 }
+  "limits": { "timeoutMs": 600000, "maxAttempts": 2, "maxConcurrent": 2 },
+  "isolation": "shared"
 }
 ```
 
@@ -73,8 +74,9 @@ plugin은 느슨하게 쓴 계약을 엄격한 작업 계약으로 정규화하�
 | 비밀·키 파일 경로 | 유일한 오류. 계약에 넣지 않음 |
 
 - `taskId`는 parent session 안에서 고유해야 합니다. 이미 사용한 ID는 `<id>-2` 같은 새 ID를 제안하며 거부하고, child가 시작되기 전에 `FAILED`가 된 ID만 재사용할 수 있습니다. 계약을 바꾸려면 새 작업 ID를 사용합니다.
-- `model`은 생략하면 설치된 역할 모델을 씁니다. 별칭(`opus`, `sonnet#xhigh`, `anthropic/opus#high`)이나 정확한 `provider/model#variant`를 줄 수 있으며, 별칭은 연결된 chat 모델 중 최신 버전으로 해석합니다. 파생형(`-fast` 등)보다 기본형을 우선하고 숫자 버전이 가장 높은 모델을 고르며, provider를 생략하면 현재 세션의 provider를 우선합니다. 정확한 모델 ID는 그대로 씁니다. 없는 모델·variant는 대체하지 않고 사용 가능한 값과 함께 오류로 알립니다.
+- `model`은 생략하면 사용자가 agent 파일에 남긴 `model:` 줄, 없으면 manifest의 역할 프로필 별칭을 씁니다. 별칭(`opus`, `sonnet#xhigh`, `anthropic/opus#high`)이나 정확한 `provider/model#variant`를 줄 수 있으며, 별칭은 연결된 chat 모델 중 최신 버전으로 해석합니다. 파생형(`-fast` 등)보다 기본형을 우선하고 숫자 버전이 가장 높은 모델을 고르며, provider를 생략하면 현재 세션의 provider를 우선합니다. 정확한 모델 ID는 그대로 씁니다. 없는 모델·variant는 대체하지 않고 사용 가능한 값과 함께 오류로 알립니다.
 - `checks`에는 실행할 명령을 인자 배열과 기대 결과로 기록합니다. 예: `{"command":["bun","test","src/example.test.ts"],"expectation":"실패 0건"}`.
+- `limits.maxTokens`·`limits.maxCost`를 주면 child 사용량이 한도를 넘는 즉시 중단하고 `pen_result`가 `FAILED`를 반환합니다. `isolation: "worktree"`는 writer 역할에만 적용되며, child session을 checkout으로 옮긴 뒤 위치를 확인합니다.
 - 필수 필드 누락·비밀 파일은 모델 실행 전에 거부합니다. 미완료 선행 작업과 자기 의존은 호환 CLI runtime이 검사합니다.
 - 호환 CLI(`runtime.js validate`·`run`)는 정규화 전 계약을 받지 않으므로 `model`에 별칭이 아닌 해석된 `provider/model#variant`를 적습니다.
 

@@ -21,11 +21,15 @@ describe("install bootstrap", () => {
   })
 })
 
-describe("v0.4 랜딩 페이지", () => {
+describe("v0.5 랜딩 페이지", () => {
   const page = homePage()
 
   test("Goal sidebar와 Claude Code 호환을 직접 안내한다", () => {
-    expect(page).toContain("Available in v0.4")
+    expect(page).toContain("Available in v0.5")
+    expect(page).toContain("worktree")
+    expect(page).toContain("PreToolUse blocking")
+    expect(page).toContain("Runtime guardrails")
+    expect(page).toContain('isolation: "worktree"')
     expect(page).toContain("/goal &lt;objective&gt;")
     expect(page).toContain("Live Goal and Todo sidebar")
     expect(page).toContain("CLAUDE.md exposed as the global AGENTS.md")

@@ -57,6 +57,15 @@ export const docPages: DocPage[] = [
     order: 3,
   },
   {
+    slug: "v2-subagent-plugin",
+    href: "docs/v2-subagent-plugin.html",
+    source: "docs/opencode/v2-subagent-plugin.md",
+    title: "OpenCode 2.4 subagent·plugin 계약",
+    category: "contract",
+    summary: "native subagent 입력·background·model, tool hook 시점, @opencode/plugin 2.4.3 변경과 적용 지침.",
+    order: 3.5,
+  },
+  {
     slug: "v2-install-surface",
     href: "docs/v2-install-surface.html",
     source: "docs/opencode/v2-install-surface.md",

@@ -47,7 +47,7 @@ GitHub Pages는 파일만 서빙한다. 다음을 정적으로 배포한다.
 
 ```jsonc
 {
-  "version": "0.4.0",
+  "version": "0.5.0",
   "releasedAt": "<빌드 시각 UTC ISO 8601>",
   "assets": [
     "agents/builtin/build.md",
@@ -326,7 +326,7 @@ bun run verify            # 설치 상태 검증
 | 버전 관리 | `dist/manifest.json`의 `version` = package.json의 `version` (빌드 시 고정) |
 | `*-pen` glob 허용 | pen 허용 목록에 glob을 넣지 않고 명시 목록으로 둔다 (사용자 결정, architecture.md §6) |
 
-## v0.4.0 설치 자산과 검증
+## v0.5.0 설치 자산과 검증
 
 - review-pen을 포함한 custom agent 8종과 built-in 숨김 2종을 배포합니다.
 - `plugins/oh-pencode/{index,tui}.js`, `commands/goal.md`, `oh-pencode/runtime.js`, `task.schema.json`, `result.schema.json`을 같은 manifest와 백업·사용자 수정 보존·제거 체계로 관리합니다.
